@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proilmo Portfolio</title>
+<meta name="description" content="Iliass (Proilmo) — Networks & Cybersecurity engineering student at INPT Rabat. Pentesting writeups, security tooling and secure architecture.">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b0b0b%27/%3E%3Crect x=%275%27 y=%275%27 width=%2710%27 height=%2710%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718%27 y=%2718%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%275%27 y=%2718%27 width=%2710%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718.8%27 y=%275.8%27 width=%278.4%27 height=%278.4%27 rx=%272.6%27 fill=%27none%27 stroke=%27%23d7ff1e%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/anton.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="assets/fonts/archivo-black.woff" as="font" type="font/woff" crossorigin>
+<style>
+@font-face{font-family:"Anton";src:url(assets/fonts/anton.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Archivo Black";src:url(assets/fonts/archivo-black.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(assets/fonts/jbmono-400.woff) format("woff");font-weight:400 500;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(assets/fonts/jbmono-700.woff) format("woff");font-weight:600 800;font-display:swap}
+/* VOICE  — confident, terse, a hacker's studio portfolio; dark, high-contrast, editorial.
+   IDEA   — the page behaves like a security report printed on a dark grid.
+   PICTURE— monochrome cut-out portrait over a pixel "PROILMO" wordmark, a lime brushstroke across the eyes.
+   COLOUR/TYPE — near-black ground, bone white, one acid-lime accent; Anton display, Archivo Black wordmark, JetBrains Mono.
+   LAYOUT — full-bleed bands on a 4-column hairline grid, content max 1440px. */
+:root{color-scheme:dark;--bg:#0b0b0b;--bg2:#111;--panel:#161616;--panel2:#1c1c1c;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#f1f1ec;--mute:#8d8d87;--dim:#5c5c58;--lime:#d7ff1e;--lime-ink:#0b0b0b;--disp:"Anton","Arial Narrow",Impact,sans-serif;--wide:"Archivo Black","Arial Black",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--pad:clamp(16px,3.2vw,48px);--max:1440px}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--mono);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+::selection{background:var(--lime);color:var(--lime-ink)}
+.disp{font-family:var(--disp);font-weight:400;text-transform:uppercase;letter-spacing:.004em;line-height:.9;margin:0}
+.lime{color:var(--lime)}
+.mono-s{font:500 12px/1.45 var(--mono);text-transform:uppercase;letter-spacing:.02em}
+.mute{color:var(--mute)}
+.wrap{max-width:var(--max);margin:0 auto;padding-inline:var(--pad);position:relative}
+.gridlines{position:absolute;inset:0;pointer-events:none;max-width:var(--max);margin:0 auto;left:0;right:0;padding-inline:var(--pad);display:grid;grid-template-columns:repeat(4,1fr)}
+.gridlines i{border-left:1px solid var(--line)}.gridlines i:last-child{border-right:1px solid var(--line)}
+.btn{display:inline-flex;align-items:stretch;height:44px;background:#2a2a2a;font:400 10.5px/1 var(--wide);letter-spacing:.03em;text-transform:uppercase;transition:background .25s}
+.btn span{display:flex;align-items:center;padding:0 16px;white-space:nowrap}
+.btn b{display:grid;place-items:center;width:44px;background:var(--lime);color:var(--lime-ink);transition:width .3s}
+.btn b svg{width:14px;height:14px;transition:transform .3s}
+.btn:hover{background:#353535}.btn:hover b svg{transform:rotate(45deg)}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+.grain{position:fixed;inset:-50%;z-index:90;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.2s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+.skip{position:absolute;left:-999px;top:8px;z-index:200;background:var(--lime);color:#000;padding:10px 14px;font-weight:700}.skip:focus{left:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="grain" aria-hidden="true"></div>
+
+<!-- ============ NAV ============ -->
+<style>
+.nav{position:fixed;top:0;left:0;right:0;z-index:80;transition:background .35s,backdrop-filter .35s,border-color .35s;border-bottom:1px solid transparent}
+.nav.solid{background:rgba(11,11,11,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--line)}
+.nav .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:72px}
+.nav-l{display:flex;align-items:center;gap:14px}
+.mark{width:30px;height:30px;flex:none}
+.menu-btn{display:flex;align-items:center;gap:10px;height:44px;font:500 11px var(--mono);text-transform:uppercase}
+.menu-btn i{width:18px;height:1px;background:var(--ink);display:block}
+.wordmark{display:flex;align-items:center;font:400 24px/1 var(--wide);letter-spacing:.005em;gap:1px}
+.wordmark .o{display:inline-block;width:1.25em;height:.7em;border:.13em solid var(--lime);border-radius:.4em;margin:0 .04em;transform:translateY(-.01em)}
+.nav-r{justify-self:end}
+@media(max-width:700px){.nav .wrap{grid-template-columns:auto 1fr auto;height:64px}.wordmark{font-size:20px;justify-self:center}.nav-r .btn span{display:none}.menu-btn span{display:none}}
+/* overlay menu */
+.ovl{position:fixed;inset:0;z-index:120;background:var(--bg);display:grid;grid-template-rows:72px 1fr auto;visibility:hidden;opacity:0;transition:opacity .4s,visibility 0s .4s}
+.ovl.open{visibility:visible;opacity:1;transition:opacity .4s}
+.ovl-top{display:flex;justify-content:space-between;align-items:center;padding-inline:var(--pad);border-bottom:1px solid var(--line)}
+.ovl nav{display:flex;flex-direction:column;justify-content:center;padding:4vh var(--pad);gap:.5vh}
+.ovl nav a{font:400 clamp(44px,9vw,120px)/.92 var(--disp);text-transform:uppercase;display:flex;align-items:baseline;gap:18px;width:max-content;max-width:100%;transition:color .2s,transform .3s}
+.ovl nav a small{font:500 12px var(--mono);color:var(--mute)}
+.ovl nav a:hover{color:var(--lime);transform:translateX(12px)}
+.ovl-foot{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;padding:20px var(--pad);border-top:1px solid var(--line)}
+</style>
+<header class="nav" id="nav">
+  <div class="wrap">
+    <div class="nav-l">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="12.5" height="12.5" rx="4" fill="#d7ff1e"/><rect x="18.5" y="3" width="10.5" height="10.5" rx="3.4" fill="none" stroke="#d7ff1e" stroke-width="2"/><rect x="2" y="17.5" width="12.5" height="12.5" rx="4" fill="#d7ff1e"/><rect x="17.5" y="17.5" width="12.5" height="12.5" rx="4" fill="#d7ff1e"/></svg>
+      <button class="menu-btn" id="menuOpen" aria-expanded="false" aria-controls="ovl"><i></i><span>[Menu]</span></button>
+    </div>
+    <a href="#top" class="wordmark" aria-label="Proilmo — back to top">PR<span class="o" aria-hidden="true"></span>ILMO</a>
+    <div class="nav-r"><a class="btn" href="#contact"><span>Get in touch</span><b><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 11 3M5 3h6v6"/></svg></b></a></div>
+  </div>
+</header>
+<div class="ovl" id="ovl" role="dialog" aria-modal="true" aria-label="Site menu">
+  <div class="ovl-top"><span class="wordmark" style="font-size:20px">PR<span class="o"></span>ILMO</span><button class="menu-btn" id="menuClose"><span>[Close]</span><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.5"><path d="M2 2l14 14M16 2 2 16"/></svg></button></div>
+  <nav>
+    <a href="#about"><small>A</small>Who am I</a>
+    <a href="#method"><small>B</small>Method</a>
+    <a href="#work"><small>C</small>Work</a>
+    <a href="#writeups"><small>D</small>Writeups</a>
+    <a href="#stack"><small>E</small>Stack</a>
+    <a href="#contact"><small>F</small>Contact</a>
+  </nav>
+  <div class="ovl-foot mono-s mute"><span>INPT — Rabat, Morocco</span><a href="https://github.com/Proilmo" target="_blank" rel="noopener">GitHub ↗</a><span>Open to internships</span></div>
+</div>
+
+<main id="main">
+<!-- ============ HERO ============ -->
+<style>
+.hero{position:relative;min-height:max(100svh,720px);overflow:hidden;isolation:isolate;background:#070707}
+.hero-bg{position:absolute;inset:-4%;background:url(assets/hero-bg.webp) center/cover;filter:blur(6px) brightness(.7);z-index:-3;transform:scale(1.04)}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(7,7,7,.55) 0,transparent 22%,transparent 62%,#0b0b0b 100%);pointer-events:none}
+.hero .gridlines{z-index:-2}
+#pix{position:absolute;left:0;width:100%;top:clamp(150px,22vh,240px);height:clamp(90px,13.5vw,220px);z-index:-2;pointer-events:none}
+.portrait{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:min(88svh,980px);aspect-ratio:1150/1386;z-index:-1}
+.portrait img{width:100%;height:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 30px 60px rgba(0,0,0,.6))}
+.hero-ui{position:relative;max-width:var(--max);margin:0 auto;padding:110px var(--pad) 40px;min-height:max(100svh,720px);display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:auto 1fr auto auto;column-gap:0}
+.h-tl{grid-column:1;padding-left:4px}
+.h-tr{grid-column:4;padding-left:14px}
+.h-tr b{color:var(--lime);font-weight:500;display:block}
+.h-title{grid-column:1/4;grid-row:3;font-size:clamp(46px,7.4vw,112px);text-shadow:0 4px 40px rgba(0,0,0,.5)}
+.h-title .l2{display:block;padding-left:1.45em}
+.h-title .l3{display:block}
+.h-side{grid-column:4;grid-row:3;align-self:end;padding-left:14px;width:100%}
+.h-bot{grid-column:1/5;grid-row:4;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding-top:28px}
+.h-bot .btn{grid-column:2;justify-self:start}
+.cur-head{display:flex;justify-content:space-between;align-items:end;margin-bottom:10px}
+.cur-head .arrows{display:flex}
+.cur-head button{width:30px;height:30px;display:grid;place-items:center;color:var(--mute)}
+.cur-head button:hover{color:var(--lime)}
+.cur{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border:1px solid var(--line2)}
+.cur::-webkit-scrollbar{display:none}
+.cur>div{flex:0 0 100%;scroll-snap-align:start;aspect-ratio:16/10;position:relative;background:#e9e9e4;color:#0b0b0b;overflow:hidden}
+.cur .tag{position:absolute;left:10px;bottom:10px;font:700 10px var(--mono);background:#0b0b0b;color:var(--lime);padding:5px 7px}
+.cur svg{width:100%;height:100%;display:block}
+.cur-cap{margin-top:8px;color:var(--mute)}
+@media(max-width:900px){
+ .hero-ui{grid-template-columns:1fr 1fr;padding-top:96px}
+ .h-tl{grid-column:1}.h-tr{grid-column:2;justify-self:end;text-align:right;padding:0}
+ .h-title{grid-column:1/3;font-size:clamp(44px,11vw,84px)}
+ .h-side{display:none}
+ .h-bot{grid-column:1/3;grid-template-columns:1fr auto}.h-bot .btn{grid-column:2}
+ .portrait{height:min(74svh,760px);left:58%}
+ #pix{top:clamp(150px,24vh,220px)}
+}
+@media(max-width:560px){
+ .h-tl{font-size:10px}.h-tr{font-size:10px}
+ .portrait{height:68svh;left:55%}
+ #pix{top:31svh;height:24vw}
+ .h-title .l2{padding-left:.7em}
+}
+</style>
+<section class="hero" id="top" aria-label="Introduction">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <canvas id="pix" aria-hidden="true"></canvas>
+  <div class="portrait" aria-hidden="true">
+    <img src="assets/hero-portrait.webp" alt="" width="1150" height="1386" fetchpriority="high">
+  </div>
+  <div class="hero-ui">
+    <p class="h-tl mono-s" style="margin:0">Securing networks,<br>one packet<br>at a time.</p>
+    <p class="h-tr mono-s" style="margin:0"><b id="day">Rabat</b><span id="clock">INPT — Networks &amp; Security</span></p>
+    <h1 class="disp h-title">From simple<span class="l2">packets to secure</span><span class="l3 lime">systems.</span></h1>
+    <div class="h-side">
+      <div class="cur-head mono-s"><span>Currently on<br><span class="lime" id="curName">SecureShare</span> <span class="mute">(’26)</span></span><span class="arrows"><button id="curPrev" aria-label="Previous project"><svg width="10" height="14" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 1 2 7l6 6"/></svg></button><button id="curNext" aria-label="Next project" style="color:var(--lime)"><svg width="10" height="14" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 1 6 6-6 6"/></svg></button></span></div>
+      <div class="cur" id="cur" tabindex="0" aria-label="Current projects">
+        <div data-name="SecureShare"><svg viewBox="0 0 320 200" aria-label="Encrypted file transfer illustration"><rect width="320" height="200" fill="#e9e9e4"/><g font-family="JetBrains Mono,monospace" font-size="9" fill="#0b0b0b"><rect x="26" y="58" width="58" height="74" fill="#fff" stroke="#0b0b0b" stroke-width="2"/><path d="M68 58v16h16" fill="none" stroke="#0b0b0b" stroke-width="2"/><text x="34" y="100">report</text><text x="34" y="112">.pdf</text><rect x="236" y="58" width="58" height="74" fill="#0b0b0b"/><text x="244" y="100" fill="#d7ff1e">a9f3c1</text><text x="244" y="112" fill="#d7ff1e">7be0d2</text><path d="M96 95h124" stroke="#0b0b0b" stroke-width="2" stroke-dasharray="4 5"/><rect x="138" y="72" width="44" height="46" rx="6" fill="#d7ff1e" stroke="#0b0b0b" stroke-width="2"/><path d="M148 72v-9a12 12 0 0 1 24 0v9" fill="none" stroke="#0b0b0b" stroke-width="3"/><circle cx="160" cy="92" r="5" fill="#0b0b0b"/><path d="M160 95v10" stroke="#0b0b0b" stroke-width="3"/><text x="26" y="160">E2E ENCRYPTED</text><text x="200" y="160">AUDIT LOG ✓</text></g></svg><span class="tag">Encrypted transfer</span></div>
+        <div data-name="Ransomware data"><svg viewBox="0 0 320 200" aria-label="Real versus synthetic distribution illustration"><rect width="320" height="200" fill="#e9e9e4"/><path d="M20 160h280M20 40v120" stroke="#0b0b0b" stroke-width="1.5"/><path d="M20 158C70 156 90 60 130 58s70 96 170 100" fill="none" stroke="#0b0b0b" stroke-width="3"/><path d="M20 158C74 155 96 72 136 70s66 84 164 88" fill="rgba(215,255,30,.55)" stroke="#0b0b0b" stroke-width="1.5" stroke-dasharray="5 4"/><g font-family="JetBrains Mono,monospace" font-size="9" fill="#0b0b0b"><text x="200" y="40">— real</text><text x="200" y="54">-- CTGAN / TVAE</text></g></svg><span class="tag">Synthetic data · ML</span></div>
+        <div data-name="30 days / 30"><svg viewBox="0 0 320 200" aria-label="Caesar cipher terminal illustration"><rect width="320" height="200" fill="#0b0b0b"/><g font-family="JetBrains Mono,monospace" font-size="10" fill="#f1f1ec"><text x="20" y="40" fill="#d7ff1e">$ python ceasar.py --crack</text><text x="20" y="62" fill="#8d8d87">trying 26 shifts…</text><text x="20" y="82">shift 03  score 0.12</text><text x="20" y="100">shift 13  score 0.97</text><text x="20" y="118" fill="#d7ff1e">&gt; HELLO WORLD</text><text x="20" y="160" fill="#8d8d87">DAY 01 / 30</text></g><rect x="20" y="168" width="18" height="8" fill="#d7ff1e"/><rect x="40" y="168" width="260" height="8" fill="#262626"/></svg><span class="tag">Day 01 · Caesar</span></div>
+      </div>
+    </div>
+    <div class="h-bot">
+      <span class="mono-s"><span class="lime">◎</span> Rabat, MA — 2026</span>
+      <a class="btn" href="#contact"><span>Let's talk</span><b><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 11 3M5 3h6v6"/></svg></b></a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MANIFESTO ============ -->
+<style>
+.mani{padding:clamp(80px,12vw,170px) 0;position:relative}
+.mani .wrap{display:grid;grid-template-columns:repeat(4,1fr);align-items:end}
+.mani p.mono-s{grid-column:1;margin:0 0 .6em;color:var(--mute)}
+.mani h2{grid-column:2/5;font-size:clamp(52px,9.2vw,140px)}
+.mani h2 .w{opacity:.2;transition:opacity .5s}
+.mani h2 .w.on{opacity:1}
+.mani h2 .i1{display:block;padding-left:0}.mani h2 .i2{display:block;padding-left:1.1em}.mani h2 .i3{display:block;padding-left:.3em}
+@media(max-width:800px){.mani .wrap{grid-template-columns:1fr}.mani p.mono-s{grid-row:2;margin-top:28px}.mani h2{grid-column:1}}
+</style>
+<section class="mani" aria-label="Manifesto">
+  <div class="gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="wrap">
+    <p class="mono-s">Break it to<br>understand it,<br>build it to last.</p>
+    <h2 class="disp" id="maniT"><span class="i1"><span class="w">Start</span> <span class="w">from</span></span><span class="i2"><span class="w lime">zero.</span> <span class="w">Trust</span></span><span class="i3"><span class="w">nothing.</span></span></h2>
+  </div>
+</section>
+
+<!-- ============ WHO AM I ============ -->
+<style>
+.who{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg2);padding:clamp(40px,5vw,64px) 0}
+.who .wrap{display:grid;grid-template-columns:minmax(160px,1fr) 3fr;gap:24px;align-items:start}
+.who-l{display:flex;flex-direction:column;gap:18px;position:sticky;top:96px}
+.chip{display:inline-flex;align-items:center;gap:12px;font:500 10px var(--mono);text-transform:uppercase}
+.chip b{background:var(--ink);color:#0b0b0b;padding:4px 6px;font-weight:700}
+.chip i{width:80px;height:1px;background:var(--line2)}
+.who-l p{margin:0;font-size:14px;color:var(--mute);max-width:30ch}
+.who-l .arrows{display:flex;gap:8px}
+.sq{width:44px;height:44px;border:1px solid var(--line2);display:grid;place-items:center;transition:background .2s,color .2s}
+.sq:hover{background:var(--lime);color:#000;border-color:var(--lime)}
+.cards{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin;scrollbar-color:#333 transparent}
+.card{flex:0 0 clamp(240px,23vw,300px);scroll-snap-align:start;aspect-ratio:3/4.1;background:var(--panel);border:1px solid var(--line);position:relative;overflow:hidden;display:flex;flex-direction:column;padding:18px}
+.card-top{display:flex;justify-content:space-between;align-items:center;font:500 10px var(--mono);text-transform:uppercase;color:var(--mute)}
+.card h3{font-size:clamp(30px,2.6vw,40px);margin-top:auto}
+.card .mono-s{margin:10px 0 0;color:var(--mute);font-size:11px}
+.c-me{padding:12px}
+.c-me .ph{flex:1;background:var(--lime);position:relative;overflow:hidden}
+.c-me .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0%}
+.c-me h3{font-size:26px;margin-top:12px;line-height:1.02}
+.c-me h3 em{font-style:normal;background:var(--lime);color:#0b0b0b;padding:0 .12em;display:inline-block;line-height:.98}
+.c-stat .big{font:400 clamp(64px,6vw,88px)/.8 var(--disp);margin-top:auto}
+.c-stat .big sup{font-size:.4em;color:var(--lime);vertical-align:top}
+.pill{width:38px;height:20px;border:2px solid var(--ink);border-radius:20px;position:relative}.pill::after{content:"";position:absolute;right:3px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--lime)}
+.c-case{background:#0f0f0f}
+.c-case .term{margin-top:14px;flex:1;background:#070707;border:1px solid var(--line2);padding:12px;font:400 10.5px/1.6 var(--mono);color:#cfcfca;overflow:hidden}
+.term .r{color:#ff5a4e}.term .y{color:#ffc53d}.term .g{color:var(--lime)}
+.c-case h3{font-size:30px;margin-top:14px}
+.c-photo{padding:0}
+.c-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:40% 60%}
+.c-photo .ov{position:relative;margin-top:auto;padding:18px;background:linear-gradient(transparent,rgba(0,0,0,.85))}
+.c-belt .belt{margin:auto 0 0;height:22px;background:#0b0b0b;border:1px solid var(--line2);position:relative}
+.c-belt .belt::before{content:"";position:absolute;left:44%;top:-8px;width:26px;height:36px;background:#0b0b0b;border:1px solid var(--line2);transform:rotate(14deg)}
+.c-lang ul{list-style:none;margin:auto 0 0;padding:0}
+.c-lang li{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:10px 0;font:400 30px/1 var(--disp);text-transform:uppercase}
+.c-lang li span{font:500 10px var(--mono);color:var(--mute)}
+@media(max-width:800px){.who .wrap{grid-template-columns:1fr}.who-l{position:static;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center}.who-l p{flex-basis:100%;order:3}}
+</style>
+<section class="who" id="about" aria-label="Who am I">
+  <div class="wrap">
+    <div class="who-l reveal">
+      <span class="chip"><b>Who am I</b><i></i></span>
+      <p>Engineering student in Networks &amp; Cybersecurity at INPT Rabat, after CPGE Ibn Timiya in Marrakech. I'm focused on protecting telecom infrastructure and designing secure architectures — and I'm looking for an introductory internship in cybersecurity or networks.</p>
+      <div class="arrows"><button class="sq" id="cPrev" aria-label="Previous card"><svg width="10" height="14" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 1 2 7l6 6"/></svg></button><button class="sq" id="cNext" aria-label="Next card"><svg width="10" height="14" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 1 6 6-6 6"/></svg></button></div>
+    </div>
+    <div class="cards" id="cards" tabindex="0" aria-label="About cards">
+      <article class="card c-me">
+        <div class="card-top" style="padding:4px 4px 10px"><span class="wordmark" style="font-size:13px;color:var(--ink)">PR<span class="o"></span>ILMO</span><span>01</span></div>
+        <div class="ph"><img src="assets/card-lime.webp" alt="Iliass in sunglasses and a black tee, arms crossed, on a lime background" loading="lazy"></div>
+        <h3 class="disp">Hi, I'm <em>Iliass</em><br>nice to meet you.</h3>
+      </article>
+      <article class="card c-stat">
+        <div class="card-top"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="9" height="9" rx="3" fill="#d7ff1e"/><rect x="12" y="1" width="9" height="9" rx="3" fill="#d7ff1e"/><rect x="1" y="12" width="9" height="9" rx="3" fill="#d7ff1e"/><rect x="12.8" y="12.8" width="7.4" height="7.4" rx="2.4" fill="none" stroke="#d7ff1e" stroke-width="1.6"/></svg><span class="pill" aria-hidden="true"></span></div>
+        <h3 class="disp" style="margin-top:28px">Less noise,<br>more signal.</h3>
+        <div class="big">7<sup>●</sup></div>
+        <p class="mono-s">Pentest writeups published —<br>recon to root / Domain Admin</p>
+      </article>
+      <article class="card c-case">
+        <div class="card-top"><span>View case study</span><span class="lime">↗</span></div>
+        <div class="term" aria-hidden="true">queue://stand-skatys<br><span class="g">[SCAN]</span> ticket #041 joined<br><span class="g">[SCAN]</span> ticket #042 joined<br><span class="y">[PING]</span> #038 — almost your turn<br><span class="g">[NEXT]</span> #037 called by HR<br><span class="g">_</span></div>
+        <h3 class="disp">Forum GENI/<br><span class="lime">Queue app</span></h3>
+        <a class="mono-s" href="#geni" style="color:var(--ink)">Read the case ↓</a>
+      </article>
+      <article class="card c-photo">
+        <img src="assets/cinema-mono.webp" alt="Iliass standing in a cinema auditorium, black and white" loading="lazy">
+        <div class="ov"><div class="card-top" style="color:var(--ink)"><span>Off the clock</span><span>04</span></div><h3 class="disp" style="font-size:34px;margin-top:10px">Photography,<br>drawing &amp; books.</h3></div>
+      </article>
+      <article class="card c-belt">
+        <div class="card-top"><span>Discipline</span><span>05</span></div>
+        <h3 class="disp" style="margin-top:28px">Taekwondo<br><span class="lime">black belt.</span></h3>
+        <p class="mono-s">Also on court and pitch:<br>basketball · football</p>
+        <div class="belt" aria-hidden="true"></div>
+      </article>
+      <article class="card c-lang">
+        <div class="card-top"><span>Languages</span><span>06</span></div>
+        <h3 class="disp" style="margin-top:28px">Three<br>languages.</h3>
+        <ul><li>Arabic<span>Native</span></li><li>French<span></span></li><li>English<span></span></li></ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ METHOD ============ -->
+<style>
+.method{position:relative;padding:clamp(80px,9vw,130px) 0 0;background:radial-gradient(120% 80% at 70% 0,#1d1d1d 0,var(--bg) 60%)}
+.m-head{display:grid;grid-template-columns:3fr 1fr;align-items:end;gap:24px}
+.m-head h2{font-size:clamp(56px,9vw,136px)}
+.m-head .row{display:flex;align-items:center;gap:24px;margin-top:28px}
+.m-head aside{text-align:right;align-self:stretch;color:var(--mute);display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.mstats{margin:0;display:flex;flex-direction:column;gap:14px}
+.mstats div{display:flex;justify-content:flex-end;align-items:baseline;gap:12px;border-top:1px solid var(--line);padding-top:10px}
+.mstats dt{font:400 clamp(40px,4vw,60px)/.85 var(--disp);color:var(--ink)}
+.mstats dd{margin:0;min-width:11ch;text-align:left}
+.m-body{display:grid;grid-template-columns:1fr 1fr;margin-top:clamp(40px,5vw,72px);border-top:1px solid var(--line)}
+.m-pic{position:relative;min-height:640px;border-right:1px solid var(--line);overflow:hidden}
+.m-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:38% 60%}
+.m-pic .wm{position:absolute;left:24px;top:24px;font-size:clamp(18px,1.8vw,24px);color:#fff}
+.m-pic .vert{position:absolute;left:22px;bottom:26px;writing-mode:vertical-rl;transform:rotate(180deg);font:500 11px var(--mono);text-transform:uppercase;display:flex;align-items:center;gap:12px}
+.m-pic .vert i{width:1px;height:60px;background:var(--ink)}
+.m-pic .note{position:absolute;right:28px;bottom:28px;max-width:180px;text-align:right}
+.feats{display:flex;flex-direction:column}
+.feat{border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(255,255,255,.035),transparent);transition:background .3s}
+.feat:hover{background:linear-gradient(90deg,rgba(255,255,255,.06),transparent)}
+.feat>button{display:grid;grid-template-columns:72px 1fr 32px;align-items:center;gap:22px;width:100%;padding:18px 22px;text-align:left}
+.ico{width:72px;height:72px;display:grid;place-items:center;background:#202020;border:1px solid var(--line2)}
+.ico svg{width:46px;height:46px}
+.feat h3{font-size:clamp(26px,2.4vw,36px)}
+.feat .pm{width:32px;height:32px;position:relative}
+.feat .pm::before,.feat .pm::after{content:"";position:absolute;left:8px;right:8px;top:15px;height:2px;background:var(--mute);transition:transform .3s,background .3s}
+.feat .pm::after{transform:rotate(90deg)}
+.feat.open .pm::after{transform:rotate(0)}
+.feat.open .pm::before,.feat.open .pm::after{background:var(--lime)}
+.feat.open h3{color:var(--lime)}
+.feat .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.2,.7,.2,1)}
+.feat.open .body{grid-template-rows:1fr}
+.feat .body>div{overflow:hidden}
+.feat .body p{margin:0;padding:0 22px 24px 116px;max-width:62ch;color:#bdbdb6;font-size:14px}
+.feat .body p b{color:var(--ink);font-weight:500}
+@media(max-width:900px){.m-head{grid-template-columns:1fr}.m-head aside{text-align:left}.m-body{grid-template-columns:1fr}.m-pic{min-height:480px;border-right:0;border-bottom:1px solid var(--line)}}
+@media(max-width:560px){.feat>button{grid-template-columns:56px 1fr 28px;gap:14px;padding:14px}.ico{width:56px;height:56px}.ico svg{width:36px;height:36px}.feat .body p{padding:0 14px 20px}}
+</style>
+<section class="method" id="method" aria-label="Method">
+  <div class="gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="wrap">
+    <div class="m-head">
+      <div class="reveal">
+        <h2 class="disp">Less noise.<br>More <span class="lime">signal.</span></h2>
+        <div class="row"><span class="mono-s"><span class="lime">◎</span> INPT Rabat — Networks &amp; Cybersecurity</span><a class="btn" href="#contact"><span>Let's talk</span><b><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 11 3M5 3h6v6"/></svg></b></a></div>
+      </div>
+      <aside class="mono-s reveal">The difference<br>is in the method.<dl class="mstats"><div><dt>07</dt><dd>Writeups</dd></div><div><dt>09</dt><dd>Projects</dd></div><div><dt>05</dt><dd>Certifications</dd></div></dl></aside>
+    </div>
+  </div>
+  <div class="wrap" style="padding-inline:0">
+    <div class="m-body">
+      <div class="m-pic">
+        <img src="assets/method-portrait.webp" alt="Black and white portrait of Iliass in a cinema auditorium with motion streaks" loading="lazy">
+        <span class="wordmark wm" aria-hidden="true">PR<span class="o" style="border-color:#fff"></span>ILMO</span>
+        <span class="vert" aria-hidden="true">Recon <i></i> Report</span>
+        <p class="note mono-s" style="margin:0">Methodology,<br>exploitation,<br>remediation.</p>
+      </div>
+      <div class="feats" id="feats">
+        <div class="feat"><button aria-expanded="false"><span class="ico"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="19" stroke="#d7ff1e" stroke-width="2" opacity=".35"/><circle cx="24" cy="24" r="12" stroke="#d7ff1e" stroke-width="2" opacity=".6"/><path d="M24 24 38 12" stroke="#d7ff1e" stroke-width="3" stroke-linecap="round"/><path d="M24 24 38 12A19 19 0 0 1 43 24Z" fill="#d7ff1e" opacity=".3"/><circle cx="24" cy="24" r="3.5" fill="#d7ff1e"/><circle cx="33" cy="30" r="2.5" fill="#f1f1ec"/></svg></span><h3 class="disp">Recon first</h3><span class="pm" aria-hidden="true"></span></button><div class="body"><div><p>Every engagement starts with enumeration — <b>Nmap, Gobuster, SMB null sessions, RID cycling, NetExec</b>. I map the attack surface before I touch it.</p></div></div></div>
+        <div class="feat"><button aria-expanded="false"><span class="ico"><svg viewBox="0 0 48 48" fill="none"><rect x="5" y="17" width="20" height="14" rx="7" stroke="#f1f1ec" stroke-width="3"/><rect x="23" y="17" width="20" height="14" rx="7" stroke="#d7ff1e" stroke-width="3"/><path d="M20 24h8" stroke="#0b0b0b" stroke-width="5"/><path d="M19 24h10" stroke="#d7ff1e" stroke-width="3" stroke-dasharray="2 3"/></svg></span><h3 class="disp">Attack-chain thinking</h3><span class="pm" aria-hidden="true"></span></button><div class="body"><div><p>From foothold to full compromise: <b>SQL injection, RFI → RCE, IDOR, JWT forgery, password reuse, BloodHound paths, RBCD and S4U2Self/S4U2Proxy</b> — up to Domain Admin or root.</p></div></div></div>
+        <div class="feat open"><button aria-expanded="true"><span class="ico"><svg viewBox="0 0 48 48" fill="none"><path d="M11 5h19l9 9v29H11Z" fill="#d7ff1e"/><path d="M30 5v9h9" fill="#9fc000"/><path d="M17 22h16M17 28h16M17 34h10" stroke="#0b0b0b" stroke-width="2.5"/><rect x="17" y="13" width="9" height="4" fill="#0b0b0b"/></svg></span><h3 class="disp">Report-ready writeups</h3><span class="pm" aria-hidden="true"></span></button><div class="body"><div><p>Each report documents the <b>methodology, screenshots, exploitation steps and remediation recommendations</b> — written so a defender can act on it, not just a CTF scoreboard.</p></div></div></div>
+        <div class="feat"><button aria-expanded="false"><span class="ico"><svg viewBox="0 0 48 48" fill="none"><path d="M24 4 40 10v12c0 11-7 18-16 22C15 40 8 33 8 22V10Z" fill="#202020" stroke="#d7ff1e" stroke-width="3"/><path d="m16 24 6 6 11-12" stroke="#d7ff1e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h3 class="disp">Defense after offense</h3><span class="pm" aria-hidden="true"></span></button><div class="body"><div><p>What I learn breaking in becomes tooling for blue teams: <b>process masquerading, unsigned binaries in odd paths, Office-spawned shells, high-entropy payloads</b> — surfaced as leads to investigate.</p></div></div></div>
+        <div class="feat"><button aria-expanded="false"><span class="ico"><svg viewBox="0 0 48 48" fill="none"><path d="M24 10 10 34M24 10l14 24M10 34h28M24 10v14M10 34l14-10 14 10" stroke="#5c5c58" stroke-width="2"/><circle cx="24" cy="10" r="5" fill="#d7ff1e"/><circle cx="10" cy="34" r="5" fill="#f1f1ec"/><circle cx="38" cy="34" r="5" fill="#f1f1ec"/><circle cx="24" cy="24" r="4" fill="#d7ff1e"/></svg></span><h3 class="disp">Network fundamentals</h3><span class="pm" aria-hidden="true"></span></button><div class="body"><div><p><b>TCP/IP, OSPF/BGP, Cisco IOS and Packet Tracer, Wireshark</b> — the telecom infrastructure I'm training to protect, understood from the routing table up.</p></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ WORK ============ -->
+<style>
+.work{padding:clamp(90px,10vw,150px) 0 clamp(60px,7vw,100px);border-top:1px solid var(--line);position:relative}
+.w-head{display:grid;grid-template-columns:1fr 3fr;gap:24px;align-items:end;margin-bottom:clamp(40px,5vw,72px)}
+.w-head h2{font-size:clamp(56px,9vw,140px);text-align:right}
+.w-head h2 span{display:block}
+.filters{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.filters button{font:500 12px/1 var(--mono);text-transform:uppercase;color:var(--dim);padding:7px 0;transition:color .2s;display:flex;gap:8px}
+.filters button sup{font-size:9px}
+.filters button:hover{color:var(--ink)}
+.filters button[aria-pressed=true]{color:var(--ink)}
+.filters button[aria-pressed=true]::before{content:"■";color:var(--lime);font-size:9px;line-height:12px}
+.w-meta{margin-top:22px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,1.6vw,24px)}
+.proj{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;transition:border-color .3s,transform .4s}
+.proj:hover{border-color:var(--line2)}
+.proj[hidden]{display:none}
+.viz{aspect-ratio:16/9;background:#0e0e0e;border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+.viz svg{position:absolute;inset:0;width:100%;height:100%}
+.viz text,.cur text{white-space:pre}
+.viz .st{position:absolute;bottom:12px;right:12px;font:700 10px var(--mono);padding:5px 8px;background:var(--lime);color:#0b0b0b;text-transform:uppercase}
+.p-body{padding:22px 22px 24px;display:flex;flex-direction:column;gap:14px;flex:1}
+.p-top{display:flex;justify-content:space-between;gap:12px;color:var(--mute)}
+.proj h3{font-size:clamp(34px,3.2vw,48px)}
+.proj p{margin:0;font-size:14px;color:#bdbdb6;max-width:60ch}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.tags span{font:500 10px var(--mono);text-transform:uppercase;border:1px solid var(--line2);padding:5px 8px;color:#cfcfca}
+.p-link{display:inline-flex;align-items:center;gap:8px;font:700 11px var(--mono);text-transform:uppercase;align-self:flex-start;border-bottom:1px solid var(--lime);padding:4px 0;color:var(--ink);min-height:32px}
+.p-link:hover{color:var(--lime)}
+.p-nolink{font:500 11px var(--mono);text-transform:uppercase;color:var(--dim);min-height:32px;display:inline-flex;align-items:center}
+@media(max-width:900px){.w-head{grid-template-columns:1fr}.w-head h2{text-align:left;grid-row:1}.filters{flex-direction:row;flex-wrap:wrap;gap:4px 18px}.grid{grid-template-columns:1fr}}
+</style>
+<section class="work" id="work" aria-label="Selected work">
+  <div class="gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="wrap">
+    <div class="w-head">
+      <div>
+        <div class="filters" id="filters" role="group" aria-label="Filter projects">
+          <button aria-pressed="true" data-f="all">All<sup id="n-all"></sup></button>
+          <button aria-pressed="false" data-f="offensive">Offensive<sup></sup></button>
+          <button aria-pressed="false" data-f="defensive">Defensive<sup></sup></button>
+          <button aria-pressed="false" data-f="ai">AI / ML<sup></sup></button>
+          <button aria-pressed="false" data-f="networks">Networks<sup></sup></button>
+          <button aria-pressed="false" data-f="web">Web apps<sup></sup></button>
+        </div>
+        <p class="w-meta mono-s"><span class="lime">◎</span> — ’26<br>Built with purpose</p>
+      </div>
+      <h2 class="disp reveal"><span>Work that</span><span>holds the</span><span class="lime">line.</span></h2>
+    </div>
+
+    <!-- ===== FEATURED CASE STUDY: FORUM GENI ===== -->
+    <style>
+    .case{border:1px solid var(--line2);background:var(--panel);margin-bottom:clamp(14px,1.6vw,24px);scroll-margin-top:90px}
+    .case-top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);border-bottom:1px solid var(--line)}
+    .case-viz{position:relative;background:#e9e9e4;min-height:460px;overflow:hidden;border-right:1px solid var(--line)}
+    .case-viz svg{position:absolute;inset:0;width:100%;height:100%}
+    .case-viz text{white-space:pre}
+    .case-viz .st{position:absolute;left:14px;top:14px;font:700 10px var(--mono);padding:5px 8px;background:#0b0b0b;color:var(--lime);text-transform:uppercase}
+    .case-main{padding:clamp(22px,2.6vw,40px);display:flex;flex-direction:column;gap:18px}
+    .case-main h3{font-size:clamp(44px,5vw,80px)}
+    .case-main .lede{margin:0;font-size:15px;color:#d6d6d0;max-width:58ch}
+    .case-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
+    .case-facts div{padding:12px 0;border-bottom:1px solid var(--line)}
+    .case-facts div:nth-child(odd){padding-right:14px}
+    .case-facts dt{font:500 10px var(--mono);text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+    .case-facts dd{margin:0;font-size:13px;color:var(--ink)}
+    .bugs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .bug{padding:clamp(20px,2.2vw,32px);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+    .bug:last-child{border-right:0}
+    .bug .k{display:flex;justify-content:space-between;color:var(--mute)}
+    .bug .k b{color:var(--lime);font-weight:700}
+    .bug h4{font:400 clamp(26px,2.4vw,34px)/.95 var(--disp);text-transform:uppercase;margin:0}
+    .bug p{margin:0;font-size:13.5px;color:#bdbdb6}
+    .bug p.fix{color:var(--ink);border-left:2px solid var(--lime);padding-left:10px}
+    .case-bot{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);border-top:1px solid var(--line)}
+    .case-bot>div{padding:clamp(20px,2.2vw,32px)}
+    .case-bot>div+div{border-left:1px solid var(--line)}
+    .case-bot h5{font:500 11px var(--mono);text-transform:uppercase;color:var(--lime);margin:0 0 12px}
+    .case-bot p{margin:0 0 10px;font-size:14px;color:#d6d6d0}
+    .case-bot ul{list-style:none;margin:0;padding:0}
+    .case-bot li{font:400 clamp(20px,1.8vw,24px)/1.1 var(--disp);text-transform:uppercase;padding:9px 0;border-bottom:1px solid var(--line);display:flex;gap:12px}
+    .case-bot li::before{content:"→";color:var(--lime)}
+    .case-links{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin-top:16px}
+    @media(max-width:1000px){.case-top,.case-bot{grid-template-columns:1fr}.case-viz{border-right:0;border-bottom:1px solid var(--line);min-height:0;aspect-ratio:4/3}.case-bot>div+div{border-left:0;border-top:1px solid var(--line)}.bugs{grid-template-columns:1fr}.bug{border-right:0;border-bottom:1px solid var(--line)}.bug:last-child{border-bottom:0}}
+    @media(max-width:480px){.case-facts{grid-template-columns:1fr}.case-facts div:nth-child(odd){padding-right:0}}
+    </style>
+    <article class="case reveal" id="geni">
+      <div class="case-top">
+        <div class="case-viz">
+          <svg viewBox="0 0 640 480" aria-label="Illustration of the queue app: scan a QR code, join the virtual queue, get notified">
+            <rect width="640" height="480" fill="#e9e9e4"/>
+            <g stroke="#0b0b0b" stroke-width="1" opacity=".08"><path d="M0 120h640M0 240h640M0 360h640M160 0v480M320 0v480M480 0v480"/></g>
+            <!-- phone 1: scanner -->
+            <g transform="translate(46 70) rotate(-6)">
+              <rect width="170" height="340" rx="26" fill="#0b0b0b"/>
+              <rect x="10" y="12" width="150" height="316" rx="18" fill="#161616"/>
+              <g font-family="JetBrains Mono,monospace" font-size="9" fill="#8d8d87"><text x="24" y="44">SCAN THE STAND</text></g>
+              <g fill="#f1f1ec"><rect x="45" y="110" width="80" height="80" fill="#f1f1ec"/></g>
+              <g fill="#0b0b0b"><rect x="51" y="116" width="22" height="22"/><rect x="97" y="116" width="22" height="22"/><rect x="51" y="162" width="22" height="22"/><rect x="56" y="121" width="12" height="12" fill="#f1f1ec"/><rect x="102" y="121" width="12" height="12" fill="#f1f1ec"/><rect x="56" y="167" width="12" height="12" fill="#f1f1ec"/><rect x="80" y="144" width="8" height="8"/><rect x="92" y="156" width="8" height="8"/><rect x="104" y="168" width="12" height="8"/><rect x="80" y="170" width="8" height="12"/><rect x="104" y="146" width="8" height="8"/></g>
+              <path d="M33 98v-12h12M137 98v-12h-12M33 202v12h12M137 202v12h-12" fill="none" stroke="#d7ff1e" stroke-width="3"/>
+              <rect x="33" y="148" width="104" height="2" fill="#d7ff1e"/>
+              <g font-family="JetBrains Mono,monospace" font-size="9"><text x="24" y="262" fill="#f1f1ec">~4 reads / sec</text><text x="24" y="278" fill="#8d8d87">hold steady…</text></g>
+            </g>
+            <!-- phone 2: ticket -->
+            <g transform="translate(236 46)">
+              <rect width="178" height="356" rx="28" fill="#0b0b0b"/>
+              <rect x="10" y="12" width="158" height="332" rx="20" fill="#f4f4ef"/>
+              <g font-family="JetBrains Mono,monospace" fill="#0b0b0b"><text x="24" y="48" font-size="9" fill="#5c5c58">YOUR TICKET</text><text x="24" y="70" font-size="13" font-weight="700">Stand B · Skatys</text></g>
+              <rect x="24" y="90" width="130" height="104" rx="12" fill="#0b0b0b"/>
+              <g font-family="JetBrains Mono,monospace"><text x="38" y="114" font-size="9" fill="#8d8d87">POSITION</text><text x="36" y="168" font-size="52" font-weight="700" fill="#d7ff1e">03</text></g>
+              <g font-family="JetBrains Mono,monospace" font-size="10" fill="#0b0b0b"><text x="24" y="222">Free to walk around</text><text x="24" y="238" fill="#5c5c58">we'll ping you</text></g>
+              <rect x="24" y="258" width="130" height="8" rx="4" fill="#ddddd6"/><rect x="24" y="258" width="92" height="8" rx="4" fill="#0b0b0b"/>
+              <rect x="24" y="288" width="130" height="34" rx="10" fill="none" stroke="#0b0b0b" stroke-width="1.5"/>
+              <text x="44" y="309" font-family="JetBrains Mono,monospace" font-size="10" fill="#0b0b0b">Leave the queue</text>
+            </g>
+            <!-- notification -->
+            <g transform="translate(400 300) rotate(4)">
+              <rect width="210" height="78" rx="16" fill="#d7ff1e" stroke="#0b0b0b" stroke-width="2"/>
+              <rect x="14" y="16" width="26" height="26" rx="7" fill="#0b0b0b"/>
+              <path d="M22 33l5-9 5 9z" fill="#d7ff1e"/>
+              <g font-family="JetBrains Mono,monospace" fill="#0b0b0b"><text x="50" y="30" font-size="11" font-weight="700">Almost your turn</text><text x="50" y="48" font-size="10">Head back to the stand</text><text x="50" y="64" font-size="9" opacity=".6">now</text></g>
+            </g>
+            <!-- flow -->
+            <g font-family="JetBrains Mono,monospace" font-size="11" fill="#0b0b0b"><text x="460" y="80">01 SCAN</text><text x="460" y="102">02 JOIN</text><text x="460" y="124">03 WANDER</text><text x="460" y="146" font-weight="700">04 GET PINGED</text></g>
+          </svg>
+          <span class="st">Illustration of the app flow</span>
+        </div>
+        <div class="case-main">
+          <div class="p-top mono-s"><span>00 — Featured case study</span><span>Forum GENI Entreprises · 22nd edition</span></div>
+          <h3 class="disp">Forum GENI<br><span class="lime">virtual queues.</span></h3>
+          <p class="lede">How do you stop hundreds of students spending the day standing in lines — and recruiters managing chaos at every stand? An app: scan the stand's QR code, join a virtual queue, move freely around the forum, and get a notification when your turn is close.</p>
+          <dl class="case-facts">
+            <div><dt>My role</dt><dd>Design, development, testing &amp; finalisation — plus the security audit</dd></div>
+            <div><dt>Shipped</dt><dd>Live at the forum, 23–24 October, deployed at the Skatys stand</dd></div>
+            <div><dt>Team</dt><dd>With Imran Akki &amp; Youssef Laaryech, for INPT, INSEA &amp; ENSIAS</dd></div>
+            <div><dt>Stack</dt><dd>Flutter mobile app · QR scanning · push notifications</dd></div>
+          </dl>
+          <div class="tags"><span>Flutter</span><span>Mobile</span><span>QR code</span><span>Notifications</span><span>Security audit</span></div>
+        </div>
+      </div>
+      <div class="bugs">
+        <div class="bug"><div class="k mono-s"><span>Field bug</span><b>01</b></div><h4>The “crash” that wasn't one</h4><p>Hours before opening, real phones (OPPO in particular) froze on touch, then jumped to the home screen on the next gesture. Cause: Android's predictive back — an edge swipe blocked every tap, and the phone never sent the end-of-gesture signal.</p><p class="fix">Invisible in the code, very visible to users. Emulators never showed it.</p></div>
+        <div class="bug"><div class="k mono-s"><span>Field bug</span><b>02</b></div><h4>Glass too pretty to be fluid</h4><p>Every card recomputed a blur of the whole screen on every frame — around 8 full-screen blurs per frame on the profile page.</p><p class="fix">Flat cards on a simple gradient, where the blur changed nothing visually. Less pretty on paper, far smoother in hand.</p></div>
+        <div class="bug"><div class="k mono-s"><span>Field bug</span><b>03</b></div><h4>A QR scanner that stuttered</h4><p>It analysed every single camera frame.</p><p class="fix">Tuned to about 4 reads per second — plenty to catch a code as soon as it's held steady.</p></div>
+      </div>
+      <div class="case-bot">
+        <div>
+          <h5>On the ground</h5>
+          <p>Handling the data of hundreds of students and companies, “it works” isn't enough — it has to hold. With my networks &amp; security background I ran a security audit of the app before launch.</p>
+          <p>And it held: students scanned, went elsewhere, and came back exactly on their turn — a huge cut in waiting time and disorder at the stands. HR teams noticed; what they valued most was seeing the profiles in the queue and calling in the ones they were interested in, without losing a minute.</p>
+          <div class="case-links"><a class="p-link" href="https://forumgenientreprises.com" target="_blank" rel="noopener">forumgenientreprises.com ↗</a></div>
+        </div>
+        <div>
+          <h5>What I took away</h5>
+          <ul><li>A last-minute bug teaches what no plan would</li><li>A product is judged in the field, not in the code</li><li>Security is a reflex from day one, not a final step</li></ul>
+        </div>
+      </div>
+    </article>
+
+    <div class="grid" id="grid">
+      <!-- 01 -->
+      <article class="proj reveal" data-cat="offensive">
+        <div class="viz"><svg viewBox="0 0 640 360" aria-hidden="true"><rect width="640" height="360" fill="#0e0e0e"/><g font-family="JetBrains Mono,monospace" font-size="15"><text x="36" y="56" fill="#d7ff1e">$ vulnscan scanme.nmap.org --ports 22,80,443</text><text x="36" y="92" fill="#8d8d87">PORT   SERVICE  VERSION          CVEs</text><text x="36" y="124" fill="#f1f1ec">22     ssh      OpenSSH 6.6.1p1</text><rect x="466" y="110" width="78" height="20" fill="#ff5a4e"/><text x="474" y="125" fill="#0b0b0b" font-size="12" font-weight="700">HIGH ×4</text><text x="36" y="156" fill="#f1f1ec">80     http     Apache 2.4.7</text><rect x="466" y="142" width="78" height="20" fill="#ffc53d"/><text x="474" y="157" fill="#0b0b0b" font-size="12" font-weight="700">MED ×6</text><text x="36" y="188" fill="#f1f1ec">443    https    —</text><rect x="466" y="174" width="78" height="20" fill="#2a2a2a"/><text x="474" y="189" fill="#8d8d87" font-size="12">none</text><text x="36" y="236" fill="#8d8d87">↳ querying NVD API 2.0 (cached)</text><rect x="36" y="252" width="420" height="10" fill="#222"/><rect x="36" y="252" width="420" height="10" fill="#d7ff1e"/><text x="36" y="306" fill="#f1f1ec">report → scan_scanme_2026.html · .md · .json</text></g></svg><span class="st" style="background:#f1f1ec">Sample output</span></div>
+        <div class="p-body">
+          <div class="p-top mono-s"><span>01 — Offensive tooling</span><span>Python</span></div>
+          <h3 class="disp">Vuln Scanner Pro</h3>
+          <p>Automated vulnerability scanner: sweeps an IP range with <code>nmap -sV</code>, fingerprints services and versions, cross-references each one with NIST's NVD CVE database and writes severity-coloured HTML, Markdown and JSON reports. Local CVE cache respects the API rate limit; every scan asks for authorization first.</p>
+          <div class="tags"><span>Nmap</span><span>NVD API 2.0</span><span>python-nmap</span><span>rich CLI</span><span>pipx</span></div>
+          <a class="p-link" href="https://github.com/Proilmo/vuln-scanner-pro" target="_blank" rel="noopener">View repo ↗</a>
+        </div>
+      </article>
+      <!-- 02 -->
+      <article class="proj reveal" data-cat="defensive">
+        <div class="viz"><svg viewBox="0 0 640 360" aria-hidden="true"><rect width="640" height="360" fill="#0e0e0e"/><g font-family="JetBrains Mono,monospace" font-size="14"><text x="36" y="52" fill="#d7ff1e">SENTINEL // process &amp; file anomaly scanner</text><g fill="#f1f1ec"><rect x="36" y="76" width="568" height="44" fill="#161616"/><rect x="36" y="76" width="5" height="44" fill="#ff5a4e"/><text x="56" y="103">svchost.exe — running outside System32</text><rect x="36" y="128" width="568" height="44" fill="#161616"/><rect x="36" y="128" width="5" height="44" fill="#ffc53d"/><text x="56" y="155">WINWORD.EXE → powershell.exe -enc …</text><rect x="36" y="180" width="568" height="44" fill="#161616"/><rect x="36" y="180" width="5" height="44" fill="#ffc53d"/><text x="56" y="207">invoice.pdf.exe — double extension</text><rect x="36" y="232" width="568" height="44" fill="#161616"/><rect x="36" y="232" width="5" height="44" fill="#d7ff1e"/><text x="56" y="259">packed.bin — Shannon entropy 7.91</text></g><text x="36" y="314" fill="#8d8d87">monitor --interval 60 · alerts on new findings only</text></g></svg><span class="st" style="background:#f1f1ec">Sample findings</span></div>
+        <div class="p-body">
+          <div class="p-top mono-s"><span>02 — Defensive</span><span>Python · Windows</span></div>
+          <h3 class="disp">Sentinel</h3>
+          <p>Heuristic Windows scanner that surfaces suspicious signals for a human to investigate: process-name masquerading, unsigned binaries in abused paths, Office apps spawning shells, encoded PowerShell, disguised extensions, PE packer red flags and high-entropy payloads — plus a continuous monitor mode and optional YARA rules.</p>
+          <div class="tags"><span>psutil</span><span>pefile</span><span>Authenticode</span><span>YARA</span><span>JSON reports</span></div>
+          <a class="p-link" href="https://github.com/Proilmo/Windows-malware-detection-tool" target="_blank" rel="noopener">View repo ↗</a>
+        </div>
+      </article>
+      <!-- 03 -->
+      <article class="proj reveal" data-cat="defensive">
+        <div class="viz"><svg viewBox="0 0 640 360" aria-hidden="true"><rect width="640" height="360" fill="#d7ff1e"/><g stroke="#0b0b0b" stroke-width="3" fill="none"><rect x="70" y="110" width="110" height="140" fill="#f1f1ec"/><path d="M150 110v30h30"/><rect x="460" y="110" width="110" height="140" fill="#0b0b0b"/><path d="M196 180h248" stroke-dasharray="8 9"/></g><rect x="280" y="140" width="80" height="80" rx="10" fill="#0b0b0b"/><path d="M296 140v-16a24 24 0 0 1 48 0v16" fill="none" stroke="#0b0b0b" stroke-width="8"/><circle cx="320" cy="172" r="9" fill="#d7ff1e"/><path d="M320 178v18" stroke="#d7ff1e" stroke-width="6"/><g font-family="JetBrains Mono,monospace" font-size="15" fill="#0b0b0b"><text x="88" y="190">file.zip</text><text x="474" y="170" fill="#d7ff1e">7f3a…c19</text><text x="474" y="192" fill="#d7ff1e">e04b…9ad</text><text x="70" y="300">AUTH → ACCESS → AUDIT LOG</text></g></svg><span class="st" style="background:#0b0b0b;color:#d7ff1e">Ongoing</span></div>
+        <div class="p-body">
+          <div class="p-top mono-s"><span>03 — Defensive · crypto</span><span>Current work</span></div>
+          <h3 class="disp">SecureShare</h3>
+          <p>End-to-end encrypted file transfer with authentication, access management and audit logging — files are encrypted before they leave the sender, and every access leaves a trace.</p>
+          <div class="tags"><span>E2E encryption</span><span>Authentication</span><span>Access control</span><span>Audit logging</span></div>
+          <span class="p-nolink">Current work</span>
+        </div>
+      </article>
+      <!-- 04 -->
+      <article class="proj reveal" data-cat="ai defensive">
+        <div class="viz"><svg viewBox="0 0 640 360" aria-hidden="true"><rect width="640" height="360" fill="#0e0e0e"/><path d="M50 300h540M50 50v250" stroke="#333" stroke-width="2"/><g stroke="#222"><path d="M50 237h540M50 175h540M50 112h540"/></g><path d="M50 296C150 292 190 90 260 86s120 196 330 208" fill="none" stroke="#f1f1ec" stroke-width="4"/><path d="M50 296C156 291 200 112 270 108s116 180 320 186" fill="rgba(215,255,30,.22)" stroke="#d7ff1e" stroke-width="3" stroke-dasharray="10 7"/><g font-family="JetBrains Mono,monospace" font-size="14"><text x="400" y="80" fill="#f1f1ec">— real samples</text><text x="400" y="104" fill="#d7ff1e">-- CTGAN · TGAN · TVAE</text><text x="50" y="334" fill="#8d8d87">feature distribution, illustrative</text></g></svg><span class="st" style="background:#0b0b0b;color:#d7ff1e;border:1px solid #d7ff1e">Ongoing</span></div>
+        <div class="p-body">
+          <div class="p-top mono-s"><span>04 — AI / ML for security</span><span>PyTorch</span></div>
+          <h3 class="disp">Ransomware dataset augmentation</h3>
+          <p>Generating synthetic ransomware data with CTGAN, TGAN and TVAE, then benchmarking it against real ransomware datasets — so detection models can train on more than the few samples the wild gives us.</p>
+          <div class="tags"><span>CTGAN</span><span>TGAN</span><span>TVAE</span><span>Deep learning</span></div>
+          <span class="p-nolink">Research in progress</span>
+        </div>
+      </article>
+      <!-- 05 -->
+      <article class="proj reveal" data-cat="networks">
+        <div class="viz"><svg viewBox="0 0 640 360" aria-hidden="true"><rect width="640" height="360" fill="#e9e9e4"/><path d="M60 300h530M60 40v260" stroke="#0b0b0b" stroke-width="2"/><g fill="none" stroke-width="4"><path d="M60 60C200 80 330 140 590 210" stroke="#8d8d87"/><path d="M60 60C190 90 300 190 520 290" stroke="#0b0b0b"/><path d="M60 60C160 100 230 230 330 296" stroke="#0b0b0b" stroke-dasharray="2 0"/></g><path d="M60 60C160 100 230 230 330 296" fill="none" stroke="#d7ff1e" stroke-width="10" opacity=".55"/><g font-family="JetBrains Mono,monospace" font-size="14" fill="#0b0b0b"><path d="M410 58h28" stroke="#8d8d87" stroke-width="4"/><text x="448" y="63">Hamming</text><path d="M410 84h28" stroke="#0b0b0b" stroke-width="4"/><text x="448" y="89">Reed-Solomon</text><path d="M410 110h28" stroke="#0b0b0b" stroke-width="4"/><path d="M410 110h28" stroke="#d7ff1e" stroke-width="10" opacity=".55"/><text x="448" y="115" font-weight="700">LDPC</text><text x="60" y="334">BER ↓ vs SNR → · illustrative</text></g></svg></div>
+        <div class="p-body">
+          <div class="p-top mono-s"><span>05 — Telecom / networks</span><span>Comparative study</span></div>
+          <h3 class="disp">Error correction algorithms</h3>
+          <p>A comparative study of Hamming, Reed-Solomon and LDPC codes on noisy channels — how much redundancy each spends, and how much reliability it buys back.</p>
+          <div class="tags"><span>Hamming</span><span>Reed-Solomon</span><span>LDPC</span><span>Channel coding</span></div>
+          <span class="p-nolink">Study</span>
+        </div>
+      </article>
+      <!-- 06 -->
+      <article class="proj reveal" data-cat="ai web">
+        <div class="viz"><svg viewBox="0 0 640 360" aria-hidden="true"><rect width="640" height="360" fill="#0e0e0e"/><rect x="40" y="40" width="560" height="280" fill="#161616" stroke="#2a2a2a"/><rect x="40" y="40" width="140" height="280" fill="#121212"/><g fill="#2a2a2a"><rect x="60" y="70" width="90" height="10"/><rect x="60" y="94" width="70" height="10"/><rect x="60" y="118" width="80" height="10"/></g><rect x="60" y="70" width="6" height="10" fill="#d7ff1e"/><rect x="204" y="64" width="372" height="96" fill="#d7ff1e"/><g font-family="JetBrains Mono,monospace" font-size="14"><text x="222" y="92" fill="#0b0b0b" font-weight="700">AI SUMMARY · meeting-notes.docx</text><text x="222" y="118" fill="#0b0b0b">3 decisions · 5 action items</text><text x="222" y="140" fill="#0b0b0b">→ assigned to team</text></g><g fill="#222"><rect x="204" y="180" width="176" height="120"/><rect x="400" y="180" width="176" height="120"/></g><g font-family="JetBrains Mono,monospace" font-size="13" fill="#8d8d87"><text x="220" y="206">BRAINSTORM</text><text x="416" y="206">TASKS</text></g><g fill="#3a3a3a"><rect x="220" y="222" width="140" height="8"/><rect x="220" y="240" width="110" height="8"/><rect x="416" y="222" width="140" height="8"/><rect x="416" y="240" width="90" height="8"/></g></svg></div>
+        <div class="p-body">
+          <div class="p-top mono-s"><span>06 — AI web app</span><span>Collaboration</span></div>
+          <h3 class="disp">GroupMind</h3>
+          <p>A collaborative AI web app for teams: document summaries, brainstorming help and task organization in one shared workspace.</p>
+          <div class="tags"><span>AI summaries</span><span>Web app</span><span>Team workspace</span></div>
+          <span class="p-nolink">Featured project</span>
+        </div>
+      </article>
+      <!-- 07 -->
+      <article class="proj reveal" data-cat="web">
+        <div class="viz"><svg viewBox="0 0 640 360" aria-hidden="true"><rect width="640" height="360" fill="#e9e9e4"/><rect x="60" y="60" width="300" height="240" rx="120" fill="none" stroke="#0b0b0b" stroke-width="3"/><rect x="130" y="120" width="160" height="120" fill="#0b0b0b"/><path d="M210 120v120" stroke="#e9e9e4" stroke-width="2"/><circle cx="210" cy="180" r="18" fill="none" stroke="#e9e9e4" stroke-width="2"/><circle cx="292" cy="112" r="12" fill="#d7ff1e" stroke="#0b0b0b" stroke-width="3"/><rect x="400" y="70" width="180" height="220" rx="18" fill="#0b0b0b"/><g font-family="JetBrains Mono,monospace" font-size="13"><text x="418" y="104" fill="#8d8d87">SEAT  B-14</text><text x="418" y="136" fill="#f1f1ec">2× burger</text><text x="418" y="158" fill="#f1f1ec">1× water</text><rect x="418" y="226" width="144" height="40" fill="#d7ff1e"/><text x="436" y="251" fill="#0b0b0b" font-weight="700">DELIVER · 6 MIN</text></g></svg></div>
+        <div class="p-body">
+          <div class="p-top mono-s"><span>07 — Mobile / web app</span><span>Real-time</span></div>
+          <h3 class="disp">FoodField</h3>
+          <p>Real-time food ordering for fans during sports games — order from your seat, get it delivered without missing the play.</p>
+          <div class="tags"><span>Mobile</span><span>Web</span><span>Real-time orders</span></div>
+          <span class="p-nolink">Featured project</span>
+        </div>
+      </article>
+      <!-- 08 -->
+      <article class="proj reveal" data-cat="offensive">
+        <div class="viz"><svg viewBox="0 0 640 360" aria-hidden="true"><rect width="640" height="360" fill="#0e0e0e"/><g font-family="JetBrains Mono,monospace"><text x="40" y="118" font-size="96" font-weight="700" fill="#d7ff1e">01</text><text x="200" y="118" font-size="96" font-weight="700" fill="#2a2a2a">/30</text><text x="40" y="176" font-size="15" fill="#f1f1ec">Day 01 — Caesar cipher: encode · decode · crack</text><text x="40" y="202" font-size="15" fill="#8d8d87">scores all 26 shifts against an English wordlist</text></g><g>
+          <rect x="40" y="240" width="16" height="16" fill="#d7ff1e"/><rect x="60" y="240" width="16" height="16" fill="#222"/><rect x="80" y="240" width="16" height="16" fill="#222"/><rect x="100" y="240" width="16" height="16" fill="#222"/><rect x="120" y="240" width="16" height="16" fill="#222"/><rect x="140" y="240" width="16" height="16" fill="#222"/><rect x="160" y="240" width="16" height="16" fill="#222"/><rect x="180" y="240" width="16" height="16" fill="#222"/><rect x="200" y="240" width="16" height="16" fill="#222"/><rect x="220" y="240" width="16" height="16" fill="#222"/><rect x="240" y="240" width="16" height="16" fill="#222"/><rect x="260" y="240" width="16" height="16" fill="#222"/><rect x="280" y="240" width="16" height="16" fill="#222"/><rect x="300" y="240" width="16" height="16" fill="#222"/><rect x="320" y="240" width="16" height="16" fill="#222"/>
+          <rect x="40" y="262" width="16" height="16" fill="#222"/><rect x="60" y="262" width="16" height="16" fill="#222"/><rect x="80" y="262" width="16" height="16" fill="#222"/><rect x="100" y="262" width="16" height="16" fill="#222"/><rect x="120" y="262" width="16" height="16" fill="#222"/><rect x="140" y="262" width="16" height="16" fill="#222"/><rect x="160" y="262" width="16" height="16" fill="#222"/><rect x="180" y="262" width="16" height="16" fill="#222"/><rect x="200" y="262" width="16" height="16" fill="#222"/><rect x="220" y="262" width="16" height="16" fill="#222"/><rect x="240" y="262" width="16" height="16" fill="#222"/><rect x="260" y="262" width="16" height="16" fill="#222"/><rect x="280" y="262" width="16" height="16" fill="#222"/><rect x="300" y="262" width="16" height="16" fill="#222"/><rect x="320" y="262" width="16" height="16" fill="#222"/></g></svg><span class="st" style="background:#f1f1ec">In progress</span></div>
+        <div class="p-body">
+          <div class="p-top mono-s"><span>08 — Offensive · crypto</span><span>Python</span></div>
+          <h3 class="disp">30 days / 30 challenges</h3>
+          <p>One cybersecurity project a day, each building on the last, shared with a learning community. Day 1 is a Caesar cipher tool that encodes, decodes and cracks by brute-forcing every shift and scoring the output against an English wordlist.</p>
+          <div class="tags"><span>Python</span><span>Cryptanalysis</span><span>Red &amp; blue team</span></div>
+          <a class="p-link" href="https://github.com/Proilmo/30days_30challenge_proilmo" target="_blank" rel="noopener">View repo ↗</a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ WRITEUPS ============ -->
+<style>
+.wu{padding:clamp(90px,10vw,150px) 0;background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.wu-head{display:grid;grid-template-columns:3fr 1fr;gap:24px;align-items:end;margin-bottom:48px}
+.wu-head h2{font-size:clamp(56px,9vw,140px)}
+.wu-head p{margin:0;color:var(--mute);font-size:14px}
+.wl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line2)}
+.wl li{border-bottom:1px solid var(--line2)}
+.wl a{display:grid;grid-template-columns:56px minmax(0,1.2fr) minmax(0,1fr) minmax(0,2fr) 40px;gap:20px;align-items:center;padding:24px 8px;position:relative;transition:background .25s,color .25s,padding .3s}
+.wl a:hover{background:var(--lime);color:#0b0b0b;padding-inline:20px}
+.wl .n{font:500 12px var(--mono);color:var(--mute)}
+.wl a:hover .n,.wl a:hover .tech{color:#0b0b0b}
+.wl h3{font-size:clamp(32px,3.6vw,52px)}
+.wl .cat{font:500 12px var(--mono);text-transform:uppercase}
+.wl .tech{font-size:13px;color:#aaa9a3;line-height:1.5}
+.wl .go{justify-self:end;font-size:20px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:40px;align-items:center}
+.tools .mono-s{margin-right:10px;color:var(--mute)}
+.tools span:not(.mono-s){font:500 11px var(--mono);border:1px solid var(--line2);padding:7px 10px}
+.wu .disclaimer{margin-top:22px;font-size:12px;color:var(--dim)}
+@media(max-width:900px){.wu-head{grid-template-columns:1fr}.wl a{grid-template-columns:40px 1fr 28px;gap:6px 14px}.wl .cat{grid-column:2;grid-row:2}.wl .tech{grid-column:2;grid-row:3}.wl .go{grid-column:3;grid-row:1}}
+</style>
+<section class="wu" id="writeups" aria-label="Pentest writeups">
+  <div class="wrap">
+    <div class="wu-head">
+      <h2 class="disp reveal">Attack chains,<br><span class="lime">documented.</span></h2>
+      <p class="reveal">Full chains from initial recon to full compromise — Domain Admin or root — written up for TryHackMe rooms and CTF-style labs.</p>
+    </div>
+    <ul class="wl" id="wl"></ul>
+    <div class="tools"><span class="mono-s">Toolbox —</span><span>Nmap</span><span>Gobuster</span><span>NetExec</span><span>Impacket</span><span>BloodHound</span><span>John the Ripper</span><span>Hydra</span><span>Hashcat</span><span>Evil-WinRM</span><span>LinPEAS</span><span>Burp Suite</span></div>
+    <p class="disclaimer mono-s">All engagements conducted in isolated lab environments for authorised, educational purposes.</p>
+  </div>
+</section>
+
+<!-- ============ STACK ============ -->
+<style>
+.ticker{background:var(--lime);color:#0b0b0b;overflow:hidden;white-space:nowrap;border-block:1px solid #000}
+.ticker div{display:inline-flex;gap:0;animation:tick 38s linear infinite;padding:16px 0}
+.ticker span{font:400 clamp(26px,3vw,40px)/1 var(--disp);text-transform:uppercase;padding:0 22px;display:inline-flex;align-items:center;gap:44px}
+.ticker span::after{content:"";width:12px;height:12px;background:#0b0b0b;border-radius:3px}
+@keyframes tick{to{transform:translateX(-50%)}}
+.stack{padding:clamp(90px,10vw,150px) 0}
+.st-head{font-size:clamp(56px,9vw,140px);margin-bottom:56px}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line2)}
+.col{padding:24px 20px 28px 0;border-right:1px solid var(--line)}
+.col+.col{padding-left:20px}
+.col:last-child{border-right:0}
+.col h3{font:500 12px var(--mono);text-transform:uppercase;color:var(--lime);margin:0 0 18px}
+.col ul{list-style:none;margin:0;padding:0}
+.col li{font:400 clamp(22px,2vw,28px)/1.2 var(--disp);text-transform:uppercase;padding:5px 0}
+.lower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,64px);margin-top:clamp(64px,8vw,110px)}
+.lower h3{font:500 12px var(--mono);text-transform:uppercase;color:var(--mute);margin:0 0 14px}
+.certs,.path{list-style:none;margin:0;padding:0;border-top:1px solid var(--line2)}
+.certs li,.path li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line)}
+.certs b,.path b{font:400 clamp(22px,2.2vw,30px)/1.05 var(--disp);text-transform:uppercase;display:block}
+.certs small,.path small{font:500 11px var(--mono);color:var(--mute);text-transform:uppercase}
+.certs time{font:500 12px var(--mono);color:var(--lime);white-space:nowrap}
+.path li{grid-template-columns:40px minmax(0,1fr)}
+.path .dot{width:14px;height:14px;border:2px solid var(--lime);border-radius:4px;margin-top:6px}
+.path li:first-child .dot{background:var(--lime)}
+@media(max-width:900px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}.col:nth-child(2){border-right:0}.col:nth-child(3){padding-left:0}.col:nth-child(n+3){border-top:1px solid var(--line)}.lower{grid-template-columns:1fr}}
+@media(max-width:480px){.cols{grid-template-columns:1fr}.col,.col+.col{padding-left:0;border-right:0;border-top:1px solid var(--line)}}
+</style>
+<div class="ticker" aria-hidden="true"><div id="tick"></div></div>
+<section class="stack" id="stack" aria-label="Skills and certifications">
+  <div class="gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="wrap">
+    <h2 class="disp st-head reveal">The <span class="lime">stack.</span></h2>
+    <div class="cols reveal">
+      <div class="col"><h3>Networks &amp; security</h3><ul><li>Cisco IOS</li><li>Packet Tracer</li><li>TCP/IP</li><li>OSPF / BGP</li><li>Wireshark</li><li>Metasploit</li><li>OWASP</li></ul></div>
+      <div class="col"><h3>Languages &amp; dev</h3><ul><li>Python</li><li>C</li><li>Java</li><li>JavaScript</li><li>Bash</li><li>ARM / PIC assembly</li><li>VS Code</li></ul></div>
+      <div class="col"><h3>Systems &amp; tools</h3><ul><li>Linux</li><li>Windows Server</li><li>Git / GitHub</li></ul></div>
+      <div class="col"><h3>AI / ML</h3><ul><li>PyTorch</li><li>CTGAN</li><li>TGAN</li><li>TVAE</li></ul></div>
+    </div>
+    <div class="lower">
+      <div class="reveal">
+        <h3>Certifications</h3>
+        <ul class="certs">
+          <li><span><b>Cyber Security 101</b><small>TryHackMe</small></span><time datetime="2026-03">Mar 2026</time></li>
+          <li><span><b>Pre Security</b><small>TryHackMe</small></span><time datetime="2025-11">Nov 2025</time></li>
+          <li><span><b>Foundations of Cybersecurity</b><small>Google</small></span><time datetime="2025-11">Nov 2025</time></li>
+          <li><span><b>Introduction to Git</b><small>DataCamp</small></span><time datetime="2025-11">Nov 2025</time></li>
+          <li><span><b>AI Foundations</b><small>Oracle</small></span><time datetime="2025">2025</time></li>
+        </ul>
+      </div>
+      <div class="reveal">
+        <h3>Path</h3>
+        <ul class="path">
+          <li><span class="dot"></span><span><b>INPT — Rabat</b><small>Engineering · Networks &amp; Cybersecurity · now</small></span></li>
+          <li><span class="dot"></span><span><b>CPGE Ibn Timiya — Marrakech</b><small>Preparatory classes · Mathematics &amp; Physics</small></span></li>
+        </ul>
+        <h3 style="margin-top:40px">Currently building</h3>
+        <ul class="path">
+          <li><span class="dot"></span><span><b>Pentest &amp; vuln analysis</b><small>CTFs · secure network topologies</small></span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONTACT ============ -->
+<style>
+.contact{position:relative;padding:clamp(90px,10vw,150px) 0 0;border-top:1px solid var(--line);overflow:hidden}
+.ct-grid{display:grid;grid-template-columns:3fr 1fr;gap:32px;align-items:end}
+.ct-grid h2{font-size:clamp(60px,10.5vw,170px)}
+.ct-grid h2 .l2{display:block;padding-left:1.1em}
+.ct-side p{margin:0 0 22px;color:#bdbdb6;font-size:15px}
+.mail{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:56px;padding:26px 0;border-block:1px solid var(--line2)}
+.mail a{font:400 clamp(26px,4.4vw,64px)/1 var(--disp);text-transform:uppercase;overflow-wrap:anywhere;transition:color .2s}
+.mail a:hover{color:var(--lime)}
+.copy{height:44px;padding:0 16px;border:1px solid var(--line2);font:700 11px var(--mono);text-transform:uppercase;transition:background .2s,color .2s}
+.copy:hover,.copy.ok{background:var(--lime);color:#000;border-color:var(--lime)}
+.socials{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line2)}
+.socials a{display:flex;justify-content:space-between;align-items:center;padding:22px 0;font:500 12px var(--mono);text-transform:uppercase;border-right:1px solid var(--line);padding-inline:0 18px;min-height:64px;transition:color .2s}
+.socials a+a{padding-left:18px}
+.socials a:last-child{border-right:0}
+.socials a:hover{color:var(--lime)}
+.foot-mark{margin-top:clamp(40px,6vw,90px);font:400 18vw/.8 var(--wide);letter-spacing:-.02em;display:flex;align-items:center;justify-content:center;color:#1a1a1a;user-select:none;white-space:nowrap}
+.foot-mark .o{display:inline-block;width:1.25em;height:.68em;border:.12em solid var(--lime);border-radius:.36em;margin:0 .02em}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;padding:22px 0 28px;color:var(--mute);border-top:1px solid var(--line)}
+.foot a:hover{color:var(--lime)}
+@media(max-width:900px){.ct-grid{grid-template-columns:1fr}.socials{grid-template-columns:1fr 1fr}.socials a:nth-child(2){border-right:0}.socials a:nth-child(3){padding-left:0}.socials a:nth-child(n+3){border-top:1px solid var(--line)}}
+</style>
+<section class="contact" id="contact" aria-label="Contact">
+  <div class="wrap">
+    <div class="ct-grid">
+      <h2 class="disp reveal">Let's break<span class="l2">something.</span><span class="lime">Legally.</span></h2>
+      <div class="ct-side reveal">
+        <p>Open to an introductory internship in cybersecurity or networks. Happy to talk TCP/IP, OSPF/BGP, Cisco routing, Metasploit — or a CTF.</p>
+        <a class="btn" href="mailto:iliassmouchrif2@gmail.com"><span>Send an email</span><b><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 11 3M5 3h6v6"/></svg></b></a>
+      </div>
+    </div>
+    <div class="mail"><a href="mailto:iliassmouchrif2@gmail.com">iliassmouchrif2@gmail.com</a><button class="copy" id="copy" type="button">Copy address</button></div>
+    <div class="socials" id="socials">
+      <a href="https://github.com/Proilmo" target="_blank" rel="noopener">GitHub <span>↗</span></a>
+      <a href="https://github.com/Proilmo/Proilmo_writeups" target="_blank" rel="noopener">Writeups <span>↗</span></a>
+    </div>
+  </div>
+  <div class="foot-mark" aria-hidden="true">PR<span class="o"></span>ILMO</div>
+  <div class="wrap"><div class="foot mono-s"><span>© 2026 Proilmo — Designed &amp; built with care.</span><span id="fclock">Rabat, Morocco</span><a href="#top">Back to top ↑</a></div></div>
+</section>
+</main>
+
+<script>
+{
+/* ---------- CONFIG: add your profile URLs here ---------- */
+const LINKS = {
+  linkedin: "",   // e.g. "https://www.linkedin.com/in/your-handle/"
+  tryhackme: ""   // e.g. "https://tryhackme.com/p/your-handle"
+};
+const TZ = "Africa/Casablanca";
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* socials from config */
+const soc = $("#socials");
+[["LinkedIn", LINKS.linkedin], ["TryHackMe", LINKS.tryhackme]].forEach(([label, url]) => {
+  if (!/^https:\/\//.test(url)) return;
+  const a = document.createElement("a");
+  a.href = url; a.target = "_blank"; a.rel = "noopener";
+  a.append(label + " ");
+  const s = document.createElement("span"); s.textContent = "↗"; a.append(s);
+  soc.append(a);
+});
+if (soc.children.length < 4) soc.style.gridTemplateColumns = `repeat(${soc.children.length},minmax(0,1fr))`;
+
+/* nav solid on scroll */
+const nav = $("#nav");
+const onScroll = () => nav.classList.toggle("solid", scrollY > 40);
+addEventListener("scroll", onScroll, { passive: true }); onScroll();
+
+/* overlay menu */
+const ovl = $("#ovl"), mo = $("#menuOpen"), mc = $("#menuClose");
+const setMenu = open => {
+  ovl.classList.toggle("open", open);
+  mo.setAttribute("aria-expanded", open);
+  document.body.style.overflow = open ? "hidden" : "";
+  (open ? mc : mo).focus({ preventScroll: true });
+};
+mo.addEventListener("click", () => setMenu(true));
+mc.addEventListener("click", () => setMenu(false));
+$$("#ovl nav a").forEach(a => a.addEventListener("click", () => setMenu(false)));
+addEventListener("keydown", e => { if (e.key === "Escape" && ovl.classList.contains("open")) setMenu(false); });
+
+/* live clock (Rabat) */
+const fmt = (o) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, ...o });
+const tick = () => {
+  const d = new Date();
+  $("#day").textContent = fmt({ weekday: "long" }).format(d);
+  const t = fmt({ hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  const dt = fmt({ day: "2-digit", month: "short", year: "numeric" }).format(d);
+  $("#clock").textContent = `${t} — ${dt}`;
+  $("#fclock").textContent = `Rabat ${t}`;
+};
+tick(); setInterval(tick, 15000);
+
+/* hero carousel */
+const cur = $("#cur"), curName = $("#curName");
+const slides = $$("#cur > div");
+let ci = 0;
+const goCur = i => { ci = (i + slides.length) % slides.length; cur.scrollTo({ left: slides[ci].offsetLeft - slides[0].offsetLeft, behavior: reduce ? "auto" : "smooth" }); };
+$("#curPrev").addEventListener("click", () => goCur(ci - 1));
+$("#curNext").addEventListener("click", () => goCur(ci + 1));
+cur.addEventListener("keydown", e => { if (e.key === "ArrowRight") { e.preventDefault(); goCur(ci + 1); } if (e.key === "ArrowLeft") { e.preventDefault(); goCur(ci - 1); } });
+cur.addEventListener("scroll", () => {
+  const i = Math.round(cur.scrollLeft / cur.clientWidth);
+  if (slides[i]) { ci = i; curName.textContent = slides[i].dataset.name; }
+}, { passive: true });
+
+/* about cards scroller */
+const cards = $("#cards");
+const step = () => (cards.firstElementChild.getBoundingClientRect().width + 14);
+$("#cPrev").addEventListener("click", () => cards.scrollBy({ left: -step(), behavior: reduce ? "auto" : "smooth" }));
+$("#cNext").addEventListener("click", () => cards.scrollBy({ left: step(), behavior: reduce ? "auto" : "smooth" }));
+cards.addEventListener("keydown", e => { if (e.key === "ArrowRight") { e.preventDefault(); cards.scrollBy({ left: step(), behavior: "smooth" }); } if (e.key === "ArrowLeft") { e.preventDefault(); cards.scrollBy({ left: -step(), behavior: "smooth" }); } });
+
+/* method accordion */
+$$("#feats .feat").forEach(f => {
+  const b = f.querySelector("button");
+  b.addEventListener("click", () => {
+    const open = !f.classList.contains("open");
+    $$("#feats .feat").forEach(o => { o.classList.remove("open"); o.querySelector("button").setAttribute("aria-expanded", "false"); });
+    if (open) { f.classList.add("open"); b.setAttribute("aria-expanded", "true"); }
+  });
+});
+
+/* project filters */
+const projs = $$("#grid .proj");
+$$("#filters button").forEach(b => {
+  const f = b.dataset.f;
+  const n = f === "all" ? projs.length : projs.filter(p => p.dataset.cat.split(" ").includes(f)).length;
+  b.querySelector("sup").textContent = String(n).padStart(2, "0");
+  b.addEventListener("click", () => {
+    $$("#filters button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    projs.forEach(p => { p.hidden = !(f === "all" || p.dataset.cat.split(" ").includes(f)); if (!p.hidden) p.classList.add("in"); });
+  });
+});
+
+/* writeups */
+const WU = [
+  ["Forward", "forward-writeup.pdf", "Active Directory", "SMB null session enum, RID cycling, KeePass creds, BloodHound, RBCD, S4U2Self / S4U2Proxy"],
+  ["DeadDrop", "DeadDrop_THM_Writeup.pdf", "Web + AD pivot", "SQL injection, file upload → RCE, credential harvesting, SSH pivoting, password reuse, WinRM"],
+  ["Domino", "domino_writeup.pdf", "Web exploitation", "IDOR, unsigned JWT / cookie forgery, RFI → RCE, password reuse, cron privilege escalation"],
+  ["RecruitCorp", "RecruitCorp-THM-Writeup.pdf", "Web exploitation", "SQLi auth bypass, IDOR, OS command injection, Hydra / Hashcat cracking, sudo GTFOBins"],
+  ["Daily Bugle", "Daily_Bugle_TryHackMe_Writeup.pdf", "TryHackMe room", "Full report — PDF"],
+  ["Hammer", "THM_Hammer_Room_Writeup.pdf", "TryHackMe room", "Full report — PDF"],
+  ["Theseus", "theseus_writeup.pdf", "Lab writeup", "Full report — PDF"]
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+$("#wl").innerHTML = WU.map(([n, f, c, t], i) =>
+  `<li class="reveal"><a href="https://github.com/Proilmo/Proilmo_writeups/blob/main/${encodeURIComponent(f)}" target="_blank" rel="noopener"><span class="n">${String(i + 1).padStart(2, "0")}</span><h3 class="disp">${esc(n)}</h3><span class="cat">${esc(c)}</span><span class="tech">${esc(t)}</span><span class="go" aria-hidden="true">↗</span></a></li>`).join("");
+
+/* ticker */
+const T = ["Pentesting", "Active Directory", "Web exploitation", "Vulnerability analysis", "Secure architecture", "Telecom infrastructure", "CTF", "Blue team tooling"];
+const tHtml = T.map(x => `<span>${esc(x)}</span>`).join("");
+$("#tick").innerHTML = tHtml + tHtml;
+
+/* copy email */
+const cp = $("#copy");
+cp.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText("iliassmouchrif2@gmail.com"); cp.textContent = "Copied ✓"; cp.classList.add("ok"); }
+  catch { cp.textContent = "Select & copy above"; }
+  setTimeout(() => { cp.textContent = "Copy address"; cp.classList.remove("ok"); }, 2200);
+});
+
+/* reveal on scroll */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+$$(".reveal").forEach(el => io.observe(el));
+
+/* manifesto words light up with scroll */
+const words = $$("#maniT .w");
+const maniLight = () => {
+  const r = $("#maniT").getBoundingClientRect();
+  const p = Math.min(1, Math.max(0, (innerHeight * .9 - r.top) / (innerHeight * .55)));
+  const k = Math.round(p * words.length);
+  words.forEach((w, i) => w.classList.toggle("on", reduce || i < k));
+};
+addEventListener("scroll", maniLight, { passive: true }); maniLight();
+
+/* ---------- PIXEL WORDMARK ---------- */
+const cv = $("#pix"), ctx = cv.getContext("2d");
+let cells = [], cell = 8, W = 0, H = 0, dpr = 1, t0 = 0, mouse = { x: -1e4, y: -1e4 }, raf = 0, settled = false;
+const build = () => {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  W = cv.clientWidth; H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cell = Math.max(5, Math.round(W / 150));
+  const cols = Math.ceil(W / cell), rows = Math.ceil(H / cell);
+  const off = document.createElement("canvas"); off.width = cols; off.height = rows;
+  const o = off.getContext("2d", { willReadFrequently: true });
+  const fs = rows * 1.12;
+  o.font = `400 ${fs}px "Archivo Black", "Arial Black", sans-serif`;
+  o.textBaseline = "alphabetic";
+  const word = "PROILMO", mw = o.measureText(word).width;
+  const sx = (cols * 1.06) / mw, x0 = -cols * 0.03;
+  const oStart = x0 + o.measureText("PR").width * sx, oEnd = x0 + o.measureText("PRO").width * sx;
+  o.setTransform(sx, 0, 0, 1, x0, 0);
+  o.fillStyle = "#fff";
+  o.fillText(word, 0, rows * 0.93);
+  const d = o.getImageData(0, 0, cols, rows).data;
+  const on = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && d[(y * cols + x) * 4 + 3] > 110;
+  cells = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if (!on(x, y)) continue;
+    const edge = !on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1);
+    const lime = x >= oStart && x < oEnd;
+    cells.push({ x: x * cell, y: y * cell, edge, lime, d: Math.random() * 900 + (x / cols) * 500, ox: 0, oy: 0 });
+  }
+  t0 = performance.now(); settled = reduce; kick();
+};
+const draw = now => {
+  raf = 0;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const el = now - t0, s = cell - 1;
+  let busy = false;
+  for (const c of cells) {
+    let a = reduce ? 1 : Math.min(1, Math.max(0, (el - c.d) / 260));
+    if (a < 1) busy = true;
+    const dx = c.x + cell / 2 - mouse.x, dy = c.y + cell / 2 - mouse.y, dist = Math.hypot(dx, dy), R = cell * 9;
+    let tx = 0, ty = 0;
+    if (dist < R && !reduce) { const f = (1 - dist / R) * cell * 2.2; tx = (dx / (dist || 1)) * f; ty = (dy / (dist || 1)) * f; }
+    c.ox += (tx - c.ox) * 0.18; c.oy += (ty - c.oy) * 0.18;
+    if (Math.abs(c.ox - tx) > .2 || Math.abs(c.oy - ty) > .2) busy = true;
+    const base = c.lime ? (c.edge ? 1 : .32) : (c.edge ? .82 : .16);
+    const flick = settled && !c.edge && Math.random() < .0015 ? .5 : 0;
+    ctx.fillStyle = c.lime ? "#d7ff1e" : "#f1f1ec";
+    if (c.edge) for (const [gx, ga] of GHOST) { ctx.globalAlpha = a * ga * base; ctx.fillRect(c.x + c.ox + gx * cell, c.y + c.oy, s, s); }
+    ctx.globalAlpha = a * Math.min(1, base + flick);
+    ctx.fillRect(c.x + c.ox, c.y + c.oy, s, s);
+  }
+  ctx.globalAlpha = 1;
+  if (!busy) settled = true;
+  if (busy || (!reduce && heroVisible)) raf = requestAnimationFrame(draw);
+};
+const GHOST = [[-5, .05], [-2.5, .1], [3, .08], [6.5, .04]];
+const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
+let heroVisible = true;
+new IntersectionObserver(([e]) => { heroVisible = e.isIntersecting; if (heroVisible) kick(); }).observe($(".hero"));
+const hero = $(".hero");
+hero.addEventListener("pointermove", e => { const r = cv.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; kick(); });
+hero.addEventListener("pointerleave", () => { mouse.x = mouse.y = -1e4; kick(); });
+let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(build, 120); }); ro.observe(cv);
+(document.fonts && document.fonts.load ? document.fonts.load('400 100px "Archivo Black"').catch(() => {}) : Promise.resolve()).then(() => build());
+
+/* subtle hero parallax */
+const pr = $(".portrait"), hb = $(".hero-bg");
+if (!reduce) addEventListener("scroll", () => {
+  const y = scrollY; if (y > innerHeight * 1.2) return;
+  pr.style.transform = `translate(-50%, ${y * 0.12}px)`;
+  hb.style.transform = `scale(1.04) translateY(${y * 0.25}px)`;
+  cv.style.transform = `translateY(${y * 0.32}px)`;
+}, { passive: true });
+}
+</script>
+</body>
+</html>
