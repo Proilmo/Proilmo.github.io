@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASP.NET Runtime-Compilation RCE — Lab Reproduction · Proilmo</title>
+<meta name="description" content="A controlled lab reproduction of the NemesIIS-class ASP.NET (.NET Framework) runtime-compilation RCE, and an analysis of why a configuration-hardened IIS target survived the same primitive.">
+<meta name="theme-color" content="#0b0b0b">
+<meta name="robots" content="index,follow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b0b0b%27/%3E%3Crect x=%275%27 y=%275%27 width=%2710%27 height=%2710%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718%27 y=%2718%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%275%27 y=%2718%27 width=%2710%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718.8%27 y=%275.8%27 width=%278.4%27 height=%278.4%27 rx=%272.6%27 fill=%27none%27 stroke=%27%23d7ff1e%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Anton";src:url(../../assets/fonts/anton.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Archivo Black";src:url(../../assets/fonts/archivo-black.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(../../assets/fonts/jbmono-400.woff) format("woff");font-weight:400 500;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(../../assets/fonts/jbmono-700.woff) format("woff");font-weight:600 800;font-display:swap}
+:root{color-scheme:dark;--bg:#0b0b0b;--panel:#161616;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#f1f1ec;--mute:#8d8d87;--dim:#5c5c58;--lime:#d7ff1e;--lime-ink:#0b0b0b;--red:#ff5a4d;--disp:"Anton","Arial Narrow",Impact,sans-serif;--wide:"Archivo Black","Arial Black",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--pad:clamp(16px,3.2vw,48px);--max:980px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.7 var(--mono);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+.grain{position:fixed;inset:-50%;z-index:90;pointer-events:none;opacity:.06;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+::selection{background:var(--lime);color:var(--lime-ink)}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.disp{font-family:var(--disp);font-weight:400;text-transform:uppercase;letter-spacing:.004em;line-height:.92;margin:0}
+.lime{color:var(--lime)}
+.mute{color:var(--mute)}
+.mono-s{font:500 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.03em}
+.wrap{max-width:var(--max);margin:0 auto;padding-inline:var(--pad)}
+.nav{position:fixed;top:0;left:0;right:0;z-index:80;height:64px;display:flex;align-items:center;background:rgba(11,11,11,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;width:100%}
+.nav .brand{font:400 14px var(--wide);letter-spacing:.02em}
+.nav .brand .o{display:inline-block;width:.86em;height:.52em;border:.14em solid var(--lime);border-radius:.26em;margin:0 .02em;vertical-align:-.02em}
+.nav .back{display:inline-flex;align-items:center;gap:9px;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--mute);transition:color .2s}
+.nav .back:hover{color:var(--lime)}
+.hero{padding:120px 0 48px;border-bottom:1px solid var(--line)}
+.kicker{display:inline-flex;align-items:center;gap:10px;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--lime);margin-bottom:22px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--lime)}
+.hero h1{font-size:clamp(38px,7vw,88px);margin:0 0 26px}
+.lede{font-size:clamp(17px,2.4vw,22px);line-height:1.6;color:#cfcfc8;max-width:46ch;margin:0 0 34px}
+.meta{display:flex;flex-wrap:wrap;gap:10px}
+.tag{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.03em;padding:7px 12px;border:1px solid var(--line2);color:var(--mute)}
+.tag.on{border-color:var(--lime);color:var(--lime)}
+.byline{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:30px;color:var(--mute);font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.03em}
+.byline b{color:var(--ink);font-weight:500}
+article{padding:16px 0 90px}
+article section{padding:46px 0;border-bottom:1px solid var(--line)}
+article section:last-child{border-bottom:0}
+.sec-n{font:500 12px var(--mono);color:var(--lime);letter-spacing:.06em;display:block;margin-bottom:14px}
+article h2{font:400 clamp(28px,4.6vw,46px)/.98 var(--disp);text-transform:uppercase;margin:0 0 22px}
+article h3{font:500 15px var(--mono);text-transform:uppercase;letter-spacing:.02em;color:var(--ink);margin:34px 0 12px}
+article p{margin:0 0 18px;color:#d6d6d0}
+article a[href]:not(.btn){color:var(--lime);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+article strong{color:var(--ink);font-weight:600}
+article ul,article ol{margin:0 0 18px;padding-left:22px;color:#d6d6d0}
+article li{margin:0 0 9px}
+code{font:500 .9em var(--mono);background:#1b1b1b;border:1px solid var(--line);padding:1px 6px;border-radius:4px;color:#efe9c7;word-break:break-word}
+pre{background:#121212;border:1px solid var(--line2);border-left:3px solid var(--lime);padding:18px;overflow-x:auto;margin:0 0 20px;font:500 13px/1.6 var(--mono);color:#e8e8df}
+pre code{background:none;border:0;padding:0;color:inherit}
+.note{border:1px solid var(--line2);border-left:3px solid var(--mute);background:#141414;padding:18px 20px;margin:0 0 22px}
+.note.scope{border-left-color:var(--lime)}
+.note.warn{border-left-color:var(--red)}
+.note .lbl{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--mute);display:block;margin-bottom:8px}
+.note.scope .lbl{color:var(--lime)}
+.note.warn .lbl{color:var(--red)}
+.note p:last-child{margin-bottom:0}
+.tldr{display:grid;grid-template-columns:auto 1fr;border:1px solid var(--line2);margin:0 0 6px}
+.tldr .row{display:contents}
+.tldr dt{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--lime);padding:14px 16px;border-bottom:1px solid var(--line);background:#131313;white-space:nowrap}
+.tldr dd{margin:0;padding:14px 16px;border-bottom:1px solid var(--line);color:#d6d6d0}
+.tldr .row:last-child dt,.tldr .row:last-child dd{border-bottom:0}
+figure{margin:26px 0;border:1px solid var(--line2);background:#0e0e0e}
+figure img{width:100%}
+figcaption{font:500 12px/1.5 var(--mono);color:var(--mute);padding:12px 16px;border-top:1px solid var(--line);letter-spacing:.02em}
+figcaption b{color:var(--lime);font-weight:600;margin-right:6px}
+.gadget{border:1px solid var(--line2);padding:22px 22px 6px;margin:0 0 20px;background:#101010}
+.gadget .gh{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+.gadget .gh .id{font:400 30px var(--disp);color:var(--lime);line-height:1}
+.gadget .gh h3{margin:0;font:500 14px var(--mono);text-transform:uppercase;letter-spacing:.02em}
+.verdict{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line2);border:1px solid var(--line2);margin:8px 0 22px}
+.verdict div{background:#101010;padding:18px}
+.verdict .h{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin-bottom:8px}
+.verdict .ok .h{color:var(--lime)}.verdict .no .h{color:var(--red)}
+.verdict b{font:400 22px var(--disp);text-transform:uppercase;display:block;color:var(--ink)}
+@media(max-width:640px){.verdict{grid-template-columns:1fr}.tldr{grid-template-columns:1fr}.tldr dt{border-bottom:0;padding-bottom:4px}}
+.foot{padding:40px 0 60px;color:var(--mute);font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.03em;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+.foot a:hover{color:var(--lime)}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="../../index.html#top">PR<span class="o"></span>ILMO</a>
+    <a class="back" href="../../index.html#writeups">&larr; Back to portfolio</a>
+  </div>
+</nav>
+<header class="hero">
+  <div class="wrap">
+    <span class="kicker">Vulnerability research &middot; Lab reproduction</span>
+    <h1 class="disp">Compiling a header<br>into <span class="lime">IIS.</span></h1>
+    <p class="lede">A controlled reproduction of the <strong>NemesIIS-class ASP.NET runtime-compilation sink</strong> &mdash; reaching the .NET Framework VB compiler through an unauthenticated request &mdash; and a close look at <em>why a configuration-hardened IIS deployment survived the exact same primitive.</em></p>
+    <div class="meta">
+      <span class="tag on">ASP.NET / .NET Framework</span>
+      <span class="tag on">IIS</span>
+      <span class="tag">Path traversal</span>
+      <span class="tag">Cookieless sessions</span>
+      <span class="tag">Runtime compilation</span>
+      <span class="tag">Unauth RCE class</span>
+    </div>
+    <div class="byline">
+      <span>By <b>Iliass &mdash; Proilmo</b></span>
+      <span>Published <b>Dec 2026</b></span>
+      <span>Reading time <b>~9 min</b></span>
+      <span>Environment <b>Local Docker lab</b></span>
+    </div>
+  </div>
+</header>
+<article>
+  <div class="wrap">
+    <section>
+      <div class="note scope">
+        <span class="lbl">Scope &amp; authorisation</span>
+        <p>Every request in this writeup was sent to <strong>containers I own, running on my own machine</strong> (<code>127.0.0.1</code>), spun up specifically to study this bug class. No third-party or production system was touched. The full weaponised payload is shown only inside my own terminal screenshots and is deliberately <strong>not reproduced as copy-paste text</strong> &mdash; the goal is to explain the mechanism and the defence, in the same responsible spirit the original researchers used when they withheld details to give defenders time to patch.</p>
+      </div>
+      <p>In December 2026, Searchlight Labs published <a href="https://www.slcyber.io/research/nemesiis-writeup" target="_blank" rel="noopener">&ldquo;NemesIIS: The Path to RCE in Microsoft IIS&rdquo;</a> &mdash; a chain that turns a single unauthenticated HTTP request into arbitrary code execution inside the ASP.NET worker process on affected .NET Framework builds. The result looks absurd: a GET request whose <em>URL path</em> is secretly a snippet of VB.NET that the server compiles and runs for you.</p>
+      <p>I wanted to actually feel that primitive rather than read about it, so I rebuilt the pieces in a lab, confirmed the sink fires, and then pointed the same exploit at a more realistic, hardened ASP.NET site to see what a well-configured deployment does differently. The honest headline: <strong>the primitive is real and reproducible, but this particular target is saved by configuration, not by its patch level.</strong></p>
+    </section>
+    <section>
+      <span class="sec-n">00 &mdash; TL;DR</span>
+      <h2>The result, up front</h2>
+      <dl class="tldr">
+        <div class="row"><dt>The bug class</dt><dd>An unauthenticated request can reach ASP.NET's runtime VB compiler and have attacker-controlled source compiled and executed in-process.</dd></div>
+        <div class="row"><dt>The chain</dt><dd>Legacy path-traversal normalisation &rarr; a cookieless-session token that survives rewriting &rarr; code injected into the VB compiler's <code>#ExternalSource</code> filename handling.</dd></div>
+        <div class="row"><dt>Lab outcome</dt><dd><span class="lime">Confirmed.</span> Dynamically compiled code set a custom <code>X-Marker: hackedhacked</code> response header &mdash; proof the request <em>became running code</em>.</dd></div>
+        <div class="row"><dt>Hardened target</dt><dd><span style="color:#ff5a4d">Not exploitable.</span> Same exploit &rarr; <code>500</code>, no marker. Cookieless sessions are off, the traversal target handler isn't mapped, and request filtering eats the escape sequences.</dd></div>
+        <div class="row"><dt>Patch baseline</dt><dd>Fixed servicing build is <strong>.NET Framework 4.8.4813.0</strong>. The target runs <strong>4.8.4811.0</strong> &mdash; inside the vulnerable band, yet still not exploitable because of app configuration.</dd></div>
+      </dl>
+      <p class="mono-s mute" style="margin-top:14px">Read on for how each piece works &mdash; and why the second box is green-for-defender, not green-for-attacker.</p>
+    </section>
+    <section>
+      <span class="sec-n">01 &mdash; The target</span>
+      <h2>A normal-looking ASP.NET site</h2>
+      <p>The target is <strong>&ldquo;Lanterne Studio&rdquo;</strong>, a small marketing site I built on classic ASP.NET (.NET Framework 4.8, Web Forms + master page), served from IIS inside a Windows container on <code>localhost:8080</code>. It is deliberately ordinary: clean URLs, a working contact form, a tiny JSON status API, custom error pages, and a full set of security headers. Exactly the kind of server you'd find hosting a brochure site nobody thinks of as an &ldquo;app.&rdquo;</p>
+      <figure>
+        <img src="img/01-target-home.png" alt="Lanterne Studio homepage rendered by ASP.NET on .NET Framework 4.8.4811.0">
+        <figcaption><b>Fig 1.</b> The target &mdash; Lanterne Studio, server-rendered by ASP.NET. The footer even prints the runtime: .NET Framework 4.8.4811.0.</figcaption>
+      </figure>
+      <p>Under the hood it's a conventional Web Forms app: a shared <code>Site.master</code>, <code>Global.asax</code> for clean routing, a <code>web.config</code> carrying the security headers, MIME rules and custom error pages, plus static assets and a small <code>/api/status.ashx</code> handler.</p>
+      <figure>
+        <img src="img/02-target-files.png" alt="Table of the target application files: pages, shared layout, config, CSS and JS, images, API, error pages">
+        <figcaption><b>Fig 2.</b> The app's surface &mdash; pages, a master layout, <code>web.config</code>, an <code>.ashx</code> API, and custom <code>errors/500.html</code>. Nothing exotic.</figcaption>
+      </figure>
+      <p>Confirming the runtime from inside the container: <code>mscorlib.dll</code> reports file version <strong>4.8.4811.0</strong>, built <code>NET48REL1LAST_B</code>.</p>
+      <figure>
+        <img src="img/03-netfx-version.png" alt="docker exec showing mscorlib.dll FileVersion 4.8.4811.0 built by NET48REL1LAST_B">
+        <figcaption><b>Fig 3.</b> The runtime fingerprint &mdash; <code>4.8.4811.0</code>. Hold onto that number; it matters at the end.</figcaption>
+      </figure>
+    </section>
+    <section>
+      <span class="sec-n">02 &mdash; Background</span>
+      <h2>Why a URL can become code</h2>
+      <p>To see why this is even possible, three old pieces of ASP.NET have to line up. None of them is a bug on its own; stacked together they are a code-execution sink.</p>
+      <h3>Runtime compilation</h3>
+      <p>Classic ASP.NET compiles <code>.aspx</code> pages <em>on demand</em>. The first time a page is hit, the framework generates a source file for it, hands it to the language compiler (C# or VB.NET), builds an assembly, and runs it. That compiler sits right behind the request pipeline &mdash; if you can influence what source it sees, you influence what runs.</p>
+      <h3>Legacy path handling</h3>
+      <p>For backwards compatibility, older <code>targetFramework</code> settings flip on legacy path normalisation (<code>Switch.System.IO.UseLegacyPathHandling</code>). Under that behaviour, sequences of dots and the right mix of separators collapse in ways the modern canonicaliser would reject &mdash; which is what makes directory traversal <em>inside</em> a URL path viable again.</p>
+      <h3>Cookieless sessions</h3>
+      <p>When a site runs with cookieless session state, ASP.NET carries the session id <em>in the URL</em> as a token segment like <code>/(S(&hellip;))/</code>. The rewriter strips that token back out before routing. That token is the perfect smuggling compartment: a stretch of URL the server treats as data, parses, then tries to discard.</p>
+      <div class="note">
+        <span class="lbl">The shape of the idea</span>
+        <p>Hide a payload in the cookieless-session token, use legacy traversal to walk the request path to a handler that will <em>compile</em>, and arrange the bytes so the payload lands inside the generated source instead of being treated as a filename. The URL stops being a location and becomes a program.</p>
+      </div>
+    </section>
+    <section>
+      <span class="sec-n">03 &mdash; The gadgets</span>
+      <h2>Three parts, one chain</h2>
+      <p>Following the original research, the chain is cleanest to think about as three independent gadgets that only become dangerous when combined.</p>
+      <div class="gadget">
+        <div class="gh"><span class="id">A</span><h3>Path traversal via legacy normalisation</h3></div>
+        <p>Carefully chosen dot-and-separator runs (think <code>..?\</code> / <code>..?x</code> style sequences) are collapsed by the legacy path handler into real <code>../</code> steps. That lets a single URL climb out of the web root and point deep into the filesystem &mdash; including into the Windows component store.</p>
+      </div>
+      <div class="gadget">
+        <div class="gh"><span class="id">B</span><h3>A token that survives the rewrite</h3></div>
+        <p>The cookieless-session segment <code>(S(X))</code> is parsed and then rewritten away &mdash; but a state-handling quirk leaves a window where attacker bytes from inside that token persist into later processing instead of being fully discarded. That's the carrier for the payload.</p>
+      </div>
+      <div class="gadget">
+        <div class="gh"><span class="id">C</span><h3>Injection into the VB compiler</h3></div>
+        <p>When the traversal lands on a compilable handler, ASP.NET emits a generated source file that references the request's filename via a <code>#ExternalSource</code> directive. The filename isn't escaped the way source would be, so a Unicode quote / line breakout lets the smuggled bytes <em>close the directive and open a real code block</em> &mdash; VB.NET the compiler then builds and runs.</p>
+      </div>
+      <p>The destination that ties A and C together is a <code>default.aspx</code> shipping inside the framework's own component store &mdash; the <code>aspnet_webadmin</code> folder under <code>&hellip;/Windows/WinSxS/&hellip;</code>. It exists on disk on a stock install, it compiles, and traversal can reach it. Gadget A walks there, Gadget B smuggles the source, Gadget C gets it compiled.</p>
+    </section>
+    <section>
+      <span class="sec-n">04 &mdash; Building the request</span>
+      <h2>The exploit, assembled</h2>
+      <p>My proof-of-concept is a short raw-socket client &mdash; no libraries massaging the URL, because the whole trick depends on bytes surviving verbatim. The crafted path packs a tiny VB routine into the cookieless token (define a type, grab <code>HttpContext.Current.Response</code>, set a header, call <code>Response.End</code>), fences it with VB conditional-compilation directives (<code>#Const</code> / <code>#If</code> / <code>#EndIf</code>) so the surrounding generated code still parses, then appends the traversal run that reaches the <code>aspnet_webadmin</code> <code>default.aspx</code>.</p>
+      <figure>
+        <img src="img/05-exploit-code.png" alt="Python raw-socket proof-of-concept building the crafted request path with VB payload, traversal into WinSxS aspnet_webadmin default.aspx and escape sequences">
+        <figcaption><b>Fig 4.</b> The PoC client. The <code>path</code> is the whole exploit: a cookieless token carrying VB source, conditional-compilation fencing, and a traversal tail into the framework's component store. The chosen effect is simply &ldquo;add a response header,&rdquo; so success is unmistakable and harmless.</figcaption>
+      </figure>
+      <div class="note">
+        <span class="lbl">Why a header, not a shell</span>
+        <p>The payload only sets <code>X-Marker: hackedhacked</code>. That's deliberate: a custom response header can <em>only</em> appear if attacker-controlled code actually executed and touched the live <code>Response</code> object. It proves code execution with zero collateral &mdash; the right way to demonstrate a sink.</p>
+      </div>
+    </section>
+    <section>
+      <span class="sec-n">05 &mdash; Proving the sink</span>
+      <h2>The lab fires</h2>
+      <p>Against a minimal container that reproduces the vulnerable configuration &mdash; cookieless sessions enabled, legacy path handling on, the compilable handler reachable &mdash; the request lands and the generated code runs. The response carries the header that <em>only my injected VB could have set</em>:</p>
+      <figure>
+        <img src="img/06-lab-marker.png" alt="HTTP 200 response with X-Marker hackedhacked header set by dynamically compiled code in the lab">
+        <figcaption><b>Fig 5.</b> Lab hit &mdash; <code>HTTP/1.1 200 OK</code> with <code>X-Marker: hackedhacked</code>. That header is not in any file; it was <em>compiled out of the URL</em> and executed in-process. The sink is real.</figcaption>
+      </figure>
+      <p>This is the whole point of the bug class in one header line: untrusted request bytes crossed the boundary from <em>data</em> into <em>code</em>. From here, &ldquo;set a header&rdquo; trivially becomes &ldquo;run anything the worker process can.&rdquo;</p>
+    </section>
+    <section>
+      <span class="sec-n">06 &mdash; The hardened target</span>
+      <h2>Same bullet, different wall</h2>
+      <p>Now the interesting half. I pointed the <em>identical</em> exploit at Lanterne Studio &mdash; the realistic site from &sect;01. The 600-byte crafted request goes out unchanged, and the server answers:</p>
+      <figure>
+        <img src="img/07-target-500.png" alt="Terminal: crafted request sent to the hardened target, response is HTTP 500 Internal Server Error with security headers and a generic custom error page, X-Marker present: no">
+        <figcaption><b>Fig 6.</b> Against the hardened target &mdash; <code>HTTP/1.1 500 Internal Server Error</code>, a generic custom error page, full security-header set, and the verdict at the bottom: <code>X-Marker present: no</code>. No code ran.</figcaption>
+      </figure>
+      <div class="verdict">
+        <div class="ok"><div class="h">Lab (vulnerable config)</div><b>200 &middot; marker set</b></div>
+        <div class="no"><div class="h">Hardened target</div><b>500 &middot; no marker</b></div>
+      </div>
+      <p>Crucially, the <code>500</code> here is the <em>healthy</em> outcome: an unmapped/garbage path produced a handled error and a generic static error page. The server never reached a compilable handler, so there was nothing to inject into.</p>
+    </section>
+    <section>
+      <span class="sec-n">07 &mdash; Why it failed</span>
+      <h2>What the hardened target did differently</h2>
+      <p>Three independent configuration choices each break a different gadget. Any one of them is enough to stop the chain; this target had all three.</p>
+      <figure>
+        <img src="img/08-why-failed.png" alt="Analysis bullets: sessionState mode Off disables the cookieless path, aspnet_webadmin not mapped, request filtering and path canonicalization eat the escape sequences, net result generic static 500">
+        <figcaption><b>Fig 7.</b> The three walls, documented from the target's own behaviour and config.</figcaption>
+      </figure>
+      <ul>
+        <li><strong>Cookieless sessions are off</strong> &mdash; <code>sessionState mode="Off"</code> in <code>web.config</code>. The <code>(S(&hellip;))</code> code path the exploit leans on simply isn't live, so the <code>(X(&hellip;))</code> token is just a dead path segment. <em>Breaks Gadget B.</em></li>
+        <li><strong>The traversal target isn't mapped</strong> &mdash; <code>aspnet_webadmin</code> is not wired into this app, so even a perfect traversal resolves to nothing that compiles. <em>Breaks Gadget A's payoff.</em></li>
+        <li><strong>Request filtering / canonicalisation eats the escapes</strong> &mdash; the <code>..?\</code> and <code>..?x</code> sequences are rejected or normalised away instead of decoding into a working <code>../</code>. <em>Breaks Gadget A.</em></li>
+      </ul>
+      <p>Net result: an unmapped, garbage path &rarr; a handled error &rarr; a generic static <code>500</code>. The primitive never even got to the starting line.</p>
+    </section>
+    <section>
+      <span class="sec-n">08 &mdash; Patch-level nuance</span>
+      <h2>Vulnerable version, safe deployment</h2>
+      <p>Here's the subtlety worth sitting with. Microsoft's fix for this class ships in <strong>.NET Framework 4.8.4813.0</strong>. The target runs <strong>4.8.4811.0</strong> &mdash; which, by version alone, falls <em>inside</em> the affected band:</p>
+      <figure>
+        <img src="img/04-version-table.png" alt="Table of affected .NET Framework version ranges, including 4.8 from 4.8.0 before 4.8.4813.0">
+        <figcaption><b>Fig 8.</b> Affected ranges &mdash; note <code>.NET Framework 4.8: from 4.8.0 before 4.8.4813.0</code>. At <code>4.8.4811.0</code>, this host is unpatched for the underlying issue.</figcaption>
+      </figure>
+      <div class="note warn">
+        <span class="lbl">The lesson</span>
+        <p>A version scanner would flag this host as <strong>vulnerable</strong>, and it would be <em>right</em> about the patch level &mdash; yet the exploit still fails, because defence-in-depth configuration removed every path to the sink. The inverse is the real warning: an <em>up-to-date</em> host with cookieless sessions on and legacy path handling enabled is far more interesting to an attacker than this unpatched-but-hardened one. <strong>Patch level and exploitability are not the same axis.</strong></p>
+      </div>
+      <p>Both facts are true at once: this host should still be patched to <code>4.8.4813.0+</code> (configuration can regress; a future feature might turn cookieless sessions back on), <em>and</em> its current hardening is what actually kept it safe today.</p>
+    </section>
+    <section>
+      <span class="sec-n">09 &mdash; Impact</span>
+      <h2>Why this class matters</h2>
+      <ul>
+        <li><strong>Unauthenticated.</strong> No credentials, no session, no prior foothold &mdash; a single crafted GET.</li>
+        <li><strong>In-process RCE.</strong> Code runs inside the ASP.NET worker, with its identity and its access to the app, its secrets and its back-end connections.</li>
+        <li><strong>Ubiquitous stack.</strong> Classic ASP.NET on .NET Framework + IIS underpins a vast install base of line-of-business and legacy apps &mdash; exactly the systems that are slow to patch.</li>
+        <li><strong>Low-and-slow friendly.</strong> The demonstration effect is a header; a real payload would avoid touching the response at all, making naive detection harder.</li>
+      </ul>
+    </section>
+    <section>
+      <span class="sec-n">10 &mdash; Remediation</span>
+      <h2>What defenders should do</h2>
+      <ol>
+        <li><strong>Patch the runtime</strong> to <code>.NET Framework 4.8.4813.0</code> or later (the relevant 3.5 / 4.8.1 servicing builds too). This is the only fix that removes the underlying sink regardless of configuration.</li>
+        <li><strong>Disable cookieless sessions</strong> &mdash; set <code>sessionState cookieless="UseCookies"</code> (or <code>mode="Off"</code> where sessions aren't needed). This alone removes the carrier gadget.</li>
+        <li><strong>Avoid legacy path handling</strong> &mdash; keep a modern <code>targetFramework</code> and don't re-enable <code>UseLegacyPathHandling</code>; let the modern canonicaliser reject traversal.</li>
+        <li><strong>Tighten request filtering</strong> &mdash; reject the dot/escape sequences and over-long paths at the IIS edge; keep <code>maxUrlLength</code> / <code>maxQueryString</code> sane.</li>
+        <li><strong>Reduce reachable handlers</strong> &mdash; ensure framework tooling like <code>aspnet_webadmin</code> is not mapped into production apps.</li>
+        <li><strong>Watch the pipeline</strong> &mdash; alert on 500s from paths containing <code>(S(</code> / <code>(X(</code> tokens, deep traversal runs, or <code>WinSxS</code> references.</li>
+      </ol>
+    </section>
+    <section>
+      <span class="sec-n">11 &mdash; Takeaways</span>
+      <h2>What I took from this</h2>
+      <p>Reproducing a bug end-to-end teaches things reading never does. Three stuck with me:</p>
+      <ul>
+        <li><strong>Sinks hide in &ldquo;compatibility.&rdquo;</strong> Every gadget here is a legacy accommodation &mdash; old path rules, URL-borne sessions, unescaped generated source. Backwards compatibility is an attack surface.</li>
+        <li><strong>Configuration is a control, not a footnote.</strong> An unpatched host survived because someone turned off cookieless sessions and let request filtering do its job. Defence-in-depth is what bought the time to patch.</li>
+        <li><strong>Report what's true, not what's dramatic.</strong> The satisfying story is &ldquo;unpatched host, instant RCE.&rdquo; The accurate one is &ldquo;unpatched host, but hardening held.&rdquo; The second is more useful to a defender &mdash; so that's the one that goes in the report.</li>
+      </ul>
+      <div class="note scope">
+        <span class="lbl">Reference &amp; credit</span>
+        <p>The vulnerability class and the original end-to-end chain are the work of Searchlight Labs &mdash; <a href="https://www.slcyber.io/research/nemesiis-writeup" target="_blank" rel="noopener">&ldquo;NemesIIS: The Path to RCE in Microsoft IIS&rdquo;</a>. This page is my own lab reproduction and configuration analysis, built to understand the primitive and its defences. Full payloads are withheld from the text by design.</p>
+      </div>
+    </section>
+  </div>
+  <div class="wrap">
+    <div class="foot">
+      <span>&copy; 2026 Proilmo &mdash; Lab writeup</span>
+      <a href="../../index.html#writeups">All writeups &rarr;</a>
+      <a href="../../index.html#top">Back to top &uarr;</a>
+    </div>
+  </div>
+</article>
+</body>
+</html>
