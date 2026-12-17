@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breaking &amp; Defending My Own Domain — An Azure AD Purple-Team Lab · Proilmo</title>
+<meta name="description" content="An end-to-end Active Directory lab built in Azure — from an empty resource group to a working Splunk SIEM — then attacked and defended as one purple-team loop: Kerberoasting, LSASS dumping and privilege escalation, each carried from exploitation through detection to remediation.">
+<meta name="theme-color" content="#0b0b0b">
+<meta name="robots" content="index,follow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b0b0b%27/%3E%3Crect x=%275%27 y=%275%27 width=%2710%27 height=%2710%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718%27 y=%2718%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%275%27 y=%2718%27 width=%2710%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718.8%27 y=%275.8%27 width=%278.4%27 height=%278.4%27 rx=%272.6%27 fill=%27none%27 stroke=%27%23d7ff1e%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Anton";src:url(../../assets/fonts/anton.woff) format("woff"),url(https://proilmo.github.io/assets/fonts/anton.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Archivo Black";src:url(../../assets/fonts/archivo-black.woff) format("woff"),url(https://proilmo.github.io/assets/fonts/archivo-black.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(../../assets/fonts/jbmono-400.woff) format("woff"),url(https://proilmo.github.io/assets/fonts/jbmono-400.woff) format("woff");font-weight:400 500;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(../../assets/fonts/jbmono-700.woff) format("woff"),url(https://proilmo.github.io/assets/fonts/jbmono-700.woff) format("woff");font-weight:600 800;font-display:swap}
+:root{color-scheme:dark;--bg:#0b0b0b;--panel:#161616;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#f1f1ec;--mute:#8d8d87;--dim:#5c5c58;--lime:#d7ff1e;--lime-ink:#0b0b0b;--red:#ff5a4d;--disp:"Anton","Arial Narrow",Impact,sans-serif;--wide:"Archivo Black","Arial Black",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--side:312px;--navh:64px}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.7 var(--mono);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+.grain{position:fixed;inset:-50%;z-index:1;pointer-events:none;opacity:.055;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+::selection{background:var(--lime);color:var(--lime-ink)}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.disp{font-family:var(--disp);font-weight:400;text-transform:uppercase;letter-spacing:.004em;line-height:.92;margin:0}
+.lime{color:var(--lime)}.mute{color:var(--mute)}
+
+/* top bar */
+.nav{position:fixed;top:0;left:0;right:0;z-index:70;height:var(--navh);display:flex;align-items:center;background:rgba(11,11,11,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav .in{display:flex;align-items:center;justify-content:space-between;width:100%;padding:0 clamp(16px,3vw,30px)}
+.nav .brand{font:400 15px var(--wide);letter-spacing:.02em}
+.nav .brand .o{display:inline-block;width:.86em;height:.52em;border:.14em solid var(--lime);border-radius:.26em;margin:0 .02em;vertical-align:-.02em}
+.nav .right{display:flex;align-items:center;gap:18px}
+.nav .back{display:inline-flex;align-items:center;gap:9px;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--mute);transition:color .2s}
+.nav .back:hover{color:var(--lime)}
+.burger{display:none;align-items:center;gap:9px;font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--lime);background:none;border:1px solid var(--line2);padding:8px 12px;cursor:pointer}
+
+/* layout */
+.layout{display:flex;max-width:1340px;margin:0 auto;position:relative;z-index:2}
+
+/* sidebar */
+.side{flex:0 0 var(--side);width:var(--side);position:sticky;top:var(--navh);align-self:flex-start;height:calc(100vh - var(--navh));overflow-y:auto;border-right:1px solid var(--line);padding:26px 0 60px}
+.side::-webkit-scrollbar{width:8px}.side::-webkit-scrollbar-thumb{background:#262626;border-radius:8px}
+.side .head{padding:0 26px 22px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.side .kick{display:inline-flex;align-items:center;gap:8px;font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--lime);margin-bottom:12px}
+.side .kick::before{content:"";width:20px;height:1px;background:var(--lime)}
+.side .head h1{font:400 clamp(21px,2vw,25px)/1.02 var(--disp);text-transform:uppercase;margin:0 0 12px}
+.side .prog{display:flex;align-items:center;gap:8px;font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.side .prog .dot{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 3px rgba(215,255,30,.15)}
+.grp{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--dim);padding:20px 26px 9px}
+.side a.step{display:flex;gap:12px;align-items:baseline;padding:9px 26px;color:var(--mute);border-left:2px solid transparent;transition:color .15s,border-color .15s,background .15s;cursor:pointer}
+.side a.step .n{font:600 11px var(--mono);color:var(--dim);flex:0 0 22px}
+.side a.step .t{font:500 13px/1.35 var(--mono)}
+.side a.step:hover{color:var(--ink);background:rgba(255,255,255,.02)}
+.side a.step:hover .n{color:var(--mute)}
+.side a.step.on{color:var(--lime);border-left-color:var(--lime);background:rgba(215,255,30,.045)}
+.side a.step.on .n{color:var(--lime)}
+.side .soon{display:flex;gap:12px;align-items:baseline;padding:9px 26px;color:var(--dim);cursor:not-allowed}
+.side .soon .n{flex:0 0 22px;font:600 11px var(--mono)}
+.side .soon .t{font:500 13px/1.35 var(--mono)}
+.side .soon .b{margin-left:auto;font:600 8.5px var(--mono);letter-spacing:.07em;color:var(--lime-ink);background:var(--lime);padding:2px 6px;border-radius:3px;align-self:center}
+.side .note-soon{margin:16px 26px 0;border:1px dashed var(--line2);border-left:2px solid var(--lime);padding:12px 14px;font:500 11px/1.6 var(--mono);color:var(--mute)}
+.side .note-soon b{color:var(--lime);display:block;font-size:10px;letter-spacing:.06em;margin-bottom:4px}
+
+/* main */
+.main{flex:1;min-width:0;padding:var(--navh) 0 0}
+.wrap{max-width:860px;margin:0 auto;padding:40px clamp(20px,4vw,56px) 110px}
+.panel{display:none;animation:fade .35s ease}
+.panel.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sec-n{font:600 11px var(--mono);color:var(--lime);letter-spacing:.07em;display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sec-n .mi{color:var(--mute)}
+.panel h2{font:400 clamp(30px,5vw,52px)/.96 var(--disp);text-transform:uppercase;margin:0 0 20px}
+.panel .lede{font-size:clamp(16px,2vw,20px);line-height:1.6;color:#cfcfc8;max-width:58ch;margin:0 0 30px}
+.panel h3{font:600 14px var(--mono);text-transform:uppercase;letter-spacing:.03em;color:var(--ink);margin:40px 0 14px;padding-left:12px;border-left:2px solid var(--lime)}
+.panel p{margin:0 0 18px;color:#d6d6d0}
+.panel a[href^="http"]{color:var(--lime);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.panel strong{color:var(--ink);font-weight:600}
+.panel ul,.panel ol{margin:0 0 18px;padding-left:20px;color:#d6d6d0}
+.panel li{margin:0 0 9px}
+.panel li b{color:var(--ink)}
+code{font:500 .9em var(--mono);background:#1b1b1b;border:1px solid var(--line);padding:1px 6px;border-radius:4px;color:#efe9c7;word-break:break-word}
+pre{background:#121212;border:1px solid var(--line2);border-left:3px solid var(--lime);padding:16px 18px;overflow-x:auto;margin:0 0 20px;font:500 12.5px/1.6 var(--mono);color:#e8e8df;border-radius:2px}
+pre code{background:none;border:0;padding:0;color:inherit}
+pre .c{color:var(--mute)}
+
+/* reusable blocks */
+.note{border:1px solid var(--line2);border-left:3px solid var(--mute);background:#141414;padding:16px 18px;margin:0 0 22px;border-radius:2px}
+.note.scope{border-left-color:var(--lime)}
+.note.warn{border-left-color:var(--red)}
+.note .lbl{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--mute);display:block;margin-bottom:7px}
+.note.scope .lbl{color:var(--lime)}.note.warn .lbl{color:var(--red)}
+.note p:last-child{margin-bottom:0}.note p{font-size:14px;margin-bottom:10px}
+.tldr{display:grid;grid-template-columns:auto 1fr;border:1px solid var(--line2);margin:0 0 26px;border-radius:2px;overflow:hidden}
+.tldr dt{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--lime);padding:13px 15px;border-bottom:1px solid var(--line);background:#131313;white-space:nowrap}
+.tldr dd{margin:0;padding:13px 15px;border-bottom:1px solid var(--line);color:#d6d6d0;font-size:14px}
+.tldr>*:nth-last-child(1),.tldr>*:nth-last-child(2){border-bottom:0}
+figure{margin:24px 0;border:1px solid var(--line2);background:#0e0e0e;border-radius:2px;overflow:hidden}
+figure img{width:100%}
+figcaption{font:500 12px/1.5 var(--mono);color:var(--mute);padding:11px 15px;border-top:1px solid var(--line);letter-spacing:.01em}
+figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid2 figure{margin:0}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}}
+.verdict{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line2);border:1px solid var(--line2);margin:14px 0 24px;border-radius:2px;overflow:hidden}
+.verdict>div{background:#101010;padding:16px 18px}
+.verdict .h{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;color:var(--mute)}
+.verdict .ok .h{color:var(--lime)}.verdict .no .h{color:var(--red)}
+.verdict p{font-size:13.5px;margin:0;color:#d6d6d0}
+@media(max-width:560px){.verdict{grid-template-columns:1fr}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px}
+.chip{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.03em;padding:6px 11px;border:1px solid var(--line2);color:var(--mute);border-radius:2px}
+.chip.on{border-color:var(--lime);color:var(--lime)}
+.kv{display:flex;flex-wrap:wrap;gap:8px 26px;margin:0 0 30px;padding-bottom:26px;border-bottom:1px solid var(--line);color:var(--mute);font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.03em}
+.kv b{color:var(--ink);font-weight:500}
+
+/* pager */
+.pager{display:flex;gap:14px;margin-top:54px;padding-top:26px;border-top:1px solid var(--line)}
+.pager a{flex:1;border:1px solid var(--line2);padding:15px 17px;transition:border-color .2s,background .2s;border-radius:2px}
+.pager a:hover{border-color:var(--lime);background:rgba(215,255,30,.03)}
+.pager .d{font:600 9px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin-bottom:6px}
+.pager .l{font:500 13px var(--mono);color:var(--ink)}
+.pager a.next{text-align:right}
+.pager a.ph{opacity:.5;pointer-events:none}
+
+/* overview feature list */
+.feat{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line2);border:1px solid var(--line2);margin:0 0 26px;border-radius:2px;overflow:hidden}
+.feat>div{background:#101010;padding:16px 17px}
+.feat .n{font:400 26px var(--disp);color:var(--lime);line-height:1;margin-bottom:9px}
+.feat .t{font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.02em;margin-bottom:5px}
+.feat .s{font:500 12px/1.5 var(--mono);color:var(--mute)}
+@media(max-width:560px){.feat{grid-template-columns:1fr}}
+
+.foot{color:var(--dim);font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.03em;padding-top:30px;margin-top:40px;border-top:1px solid var(--line)}
+
+/* mobile */
+.scrim{display:none}
+@media(max-width:940px){
+  .burger{display:inline-flex}
+  .side{position:fixed;top:var(--navh);bottom:0;left:0;height:auto;z-index:65;background:#0c0c0c;transform:translateX(-100%);transition:transform .25s ease;width:min(86vw,var(--side))}
+  body.menu .side{transform:none}
+  body.menu .scrim{display:block;position:fixed;inset:var(--navh) 0 0;z-index:60;background:rgba(0,0,0,.55)}
+  .main{width:100%}
+}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="in">
+    <a class="brand" href="https://proilmo.github.io/index.html">pr<span class="o"></span>ilmo</a>
+    <div class="right">
+      <button class="burger" id="burger" aria-label="Toggle steps">☰ Steps</button>
+      <a class="back" href="https://proilmo.github.io/index.html#writeups">← All writeups</a>
+    </div>
+  </div>
+</header>
+
+<div class="scrim" id="scrim"></div>
+
+<div class="layout">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="side" id="side">
+    <div class="head">
+      <span class="kick">Purple-team lab</span>
+      <h1>Breaking &amp; defending my own domain</h1>
+      <div class="prog"><span class="dot"></span> 13 steps live · more coming</div>
+    </div>
+
+    <div class="grp">Phase 1 · Build the lab</div>
+    <a class="step" data-target="overview"><span class="n">00</span><span class="t">Overview &amp; goals</span></a>
+    <a class="step" data-target="azure"><span class="n">01</span><span class="t">Azure foundation</span></a>
+    <a class="step" data-target="network"><span class="n">02</span><span class="t">Network &amp; isolation</span></a>
+    <a class="step" data-target="vms"><span class="n">03</span><span class="t">The virtual machines</span></a>
+    <a class="step" data-target="ad"><span class="n">04</span><span class="t">Active Directory</span></a>
+
+    <div class="grp">Phase 2 · Assess &amp; instrument</div>
+    <a class="step" data-target="nessus-setup"><span class="n">05</span><span class="t">Nessus deployment</span></a>
+    <a class="step" data-target="nessus-scan"><span class="n">06</span><span class="t">Vulnerability scanning</span></a>
+    <a class="step" data-target="siem"><span class="n">07</span><span class="t">Splunk SIEM pipeline</span></a>
+    <a class="step" data-target="logging"><span class="n">08</span><span class="t">Endpoint telemetry</span></a>
+
+    <div class="grp">Phase 3 · Purple-team loops</div>
+    <a class="step" data-target="kerb"><span class="n">09</span><span class="t">Loop 1 · Kerberoasting</span></a>
+    <a class="step" data-target="lsass"><span class="n">10</span><span class="t">Loop 2 · LSASS dumping</span></a>
+    <a class="step" data-target="privesc"><span class="n">11</span><span class="t">Loop 3 · Privilege escalation</span></a>
+    <a class="step" data-target="takeaways"><span class="n">12</span><span class="t">Takeaways &amp; roadmap</span></a>
+
+    <div class="grp">Coming soon</div>
+    <span class="soon"><span class="n">13</span><span class="t">Loop 4 · DCSync from Kali</span><span class="b">WIP</span></span>
+    <span class="soon"><span class="n">14</span><span class="t">BloodHound attack paths</span><span class="b">WIP</span></span>
+    <span class="soon"><span class="n">15</span><span class="t">Responder &amp; CrackMapExec</span><span class="b">WIP</span></span>
+    <div class="note-soon"><b>This report is live &amp; growing</b>I publish each engagement as I run it. A local Kali box is being wired into the Azure network next — new loops land here as they happen.</div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main"><div class="wrap">
+
+  <!-- 00 OVERVIEW -->
+  <section class="panel" id="overview">
+    <div class="sec-n">Phase 1 · Build <span class="mi">— step 00</span></div>
+    <h2>Overview &amp; goals</h2>
+    <p class="lede">I built a full Active Directory environment in Microsoft Azure — from an empty resource group to a working Splunk SIEM — then attacked it and defended it as one continuous purple-team loop. Every attack is carried from exploitation through detection to a verified fix.</p>
+    <div class="kv"><span>Platform&nbsp; <b>Microsoft Azure</b></span><span>Domain&nbsp; <b>proilmo.ai</b></span><span>Region&nbsp; <b>East US</b></span><span>Hosts&nbsp; <b>4 VMs, all private</b></span></div>
+
+    <p>The goal was not just to "stand up a lab," but to work both sides of the keyboard against the <em>same</em> environment: play the attacker, generate a real, noisy footprint, then switch to the defender and prove I can see it, alert on it, and shut it down. That full circle — <strong>attack → detect → alert → remediate → re-test</strong> — is the whole point of the project.</p>
+
+    <h3>What's inside</h3>
+    <div class="feat">
+      <div><div class="n">4</div><div class="t">Private VMs</div><div class="s">DC, member server, Nessus, Splunk — none exposed to the internet.</div></div>
+      <div><div class="n">0</div><div class="t">Public IPs on hosts</div><div class="s">All admin access via Azure Bastion over TLS. No RDP/SSH to the internet.</div></div>
+      <div><div class="n">3</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, privilege escalation — each fully closed.</div></div>
+      <div><div class="n">2</div><div class="t">Telemetry pipelines</div><div class="s">Windows Event Log + Sysmon shipped into Splunk and alerting.</div></div>
+    </div>
+
+    <h3>The architecture</h3>
+    <p>One virtual network, strictly segmented. The lab workloads live on an isolated private subnet with <strong>no default outbound access</strong>; only the Nessus scanner is allowed to reach the internet, and all human access lands through Azure Bastion.</p>
+    <figure><img src="img/arch-diagram.png" alt="Lab network architecture" loading="lazy"><figcaption><b>FIG 00.1</b> The target: a segmented Azure VNet (10.0.0.0/16) with Defender for Cloud, a hardened private subnet, and a jump-free Bastion entry point.</figcaption></figure>
+
+    <div class="note scope"><span class="lbl">Scope &amp; safety</span><p>This is a self-owned, isolated lab — every host sits on private RFC-1918 space (<code>10.0.1.x</code>) with no inbound internet exposure. All attacks were run against my own machines. Screenshots in this report have had the subscription ID, billing identifiers and lab passwords redacted.</p></div>
+
+    <div class="pager"><a class="next" data-target="azure"><div class="d">Next →</div><div class="l">01 · Azure foundation</div></a></div>
+  </section>
+
+  <!-- 01 AZURE FOUNDATION -->
+  <section class="panel" id="azure">
+    <div class="sec-n">Phase 1 · Build <span class="mi">— step 01</span></div>
+    <h2>Azure foundation</h2>
+    <p class="lede">Before a single VM exists, the lab needs a home that is organised, cost-capped and monitored — so an experiment never turns into a surprise bill or an orphaned resource.</p>
+
+    <h3>One resource group to rule them all</h3>
+    <p>Everything the lab touches lives inside a single resource group, <code>cyberseclab</code>, in East US. Keeping every resource — network, disks, NICs, VMs, storage — under one group means the whole environment can be reasoned about, audited, and (if needed) torn down as a unit.</p>
+    <figure><img src="img/azure-rg.png" alt="cyberseclab resource group" loading="lazy"><figcaption><b>FIG 01.1</b> The <code>cyberseclab</code> resource group — the single container for every asset in the lab.</figcaption></figure>
+
+    <h3>A hard spending guardrail</h3>
+    <p>A home lab is only sustainable if it can't run away with your money. I set a monthly budget of <strong>$100</strong> on the subscription scope with action alerts firing at <strong>95%</strong> and <strong>98%</strong> of actual cost — so the environment warns me long before anything gets expensive.</p>
+    <figure><img src="img/budget.png" alt="Azure budget and alert thresholds" loading="lazy"><figcaption><b>FIG 01.2</b> $100/month budget with 95% and 98% cost alerts. Billing-account identifier redacted.</figcaption></figure>
+
+    <div class="note scope"><span class="lbl">Why it matters</span><p>Cost discipline <em>is</em> part of security engineering. A budget alert is the same control pattern as a detection rule: define a threshold, wire an alert, and know before it's too late.</p></div>
+    <p>Microsoft Defender for Cloud is enabled over the subscription, giving a continuous secure-score and posture view across everything deployed here — the defender's baseline before any attack is ever run.</p>
+
+    <div class="pager"><a class="prev" data-target="overview"><div class="d">← Prev</div><div class="l">00 · Overview</div></a><a class="next" data-target="network"><div class="d">Next →</div><div class="l">02 · Network &amp; isolation</div></a></div>
+  </section>
+
+  <!-- 02 NETWORK -->
+  <section class="panel" id="network">
+    <div class="sec-n">Phase 1 · Build <span class="mi">— step 02</span></div>
+    <h2>Network &amp; isolation</h2>
+    <p class="lede">The network is where most of the "security" in this lab actually lives. One VNet, three purpose-built subnets, a private subnet with no way out by default, and a single TLS front door.</p>
+
+    <h3>The virtual network</h3>
+    <p>A single VNet, <code>cyberseclab-vnet</code>, carries the whole lab on the <code>10.0.0.0/16</code> address space in East US.</p>
+    <figure><img src="img/vnet-basics.png" alt="VNet basics" loading="lazy"><figcaption><b>FIG 02.1</b> <code>cyberseclab-vnet</code> — 10.0.0.0/16, East US.</figcaption></figure>
+
+    <h3>Three subnets, three jobs</h3>
+    <p>Address space is split deliberately so each tier of the lab is isolated from the others:</p>
+    <ul>
+      <li><b>default</b> — <code>10.0.0.0/24</code>, general use.</li>
+      <li><b>AzureBastionSubnet</b> — <code>10.0.1.0/26</code>, reserved for the managed Bastion service.</li>
+      <li><b>private-subnet</b> — <code>10.0.1.64/26</code>, the workload tier where the domain lives, guarded by <code>private-nsg</code>.</li>
+    </ul>
+    <figure><img src="img/subnets.png" alt="Subnet layout" loading="lazy"><figcaption><b>FIG 02.2</b> The subnet plan inside the VNet.</figcaption></figure>
+    <figure><img src="img/add-subnet.png" alt="Creating the private subnet" loading="lazy"><figcaption><b>FIG 02.3</b> Carving out <code>private-subnet</code> at 10.0.1.64/26 (64 addresses).</figcaption></figure>
+
+    <h3>A private subnet with no default outbound</h3>
+    <p>The workload subnet is created as an Azure <strong>private subnet</strong> — meaning VMs have <em>no default outbound internet access at all</em>. There is intentionally no NAT gateway. If a host there is compromised, it can't simply phone home; outbound is a privilege I grant deliberately (and only to the scanner).</p>
+    <figure><img src="img/private-subnet-info.png" alt="Private subnet settings" loading="lazy"><figcaption><b>FIG 02.4</b> "Enable private subnet (no default outbound access)" is on; NAT gateway is <code>None</code>; traffic is filtered by <code>private-nsg</code>. Subscription ID redacted.</figcaption></figure>
+
+    <h3>The network security group</h3>
+    <p><code>private-nsg</code> governs what may enter the workload subnet — a default-deny posture with only the specific flows the lab needs (and later, one scoped rule for the Nessus console on 8834).</p>
+    <figure><img src="img/nsg-rules.png" alt="private-nsg rules" loading="lazy"><figcaption><b>FIG 02.5</b> <code>private-nsg</code> inbound rules — tight by default.</figcaption></figure>
+
+    <h3>One TLS front door: Azure Bastion</h3>
+    <p>No lab VM has a public IP, and no RDP/SSH port is ever open to the internet. All administrative access is brokered through <strong>Azure Bastion</strong> — RDP and SSH tunnelled over TLS straight from the portal.</p>
+    <figure><img src="img/bastion.png" alt="Azure Bastion" loading="lazy"><figcaption><b>FIG 02.6</b> Azure Bastion — the lab's only entry point, over TLS.</figcaption></figure>
+
+    <div class="note scope"><span class="lbl">Defensive takeaway</span><p>Removing public IPs and RDP/SSH exposure eliminates the single most common initial-access vector for cloud labs — internet-facing brute force. Attackers in this lab have to start from <em>inside</em>, which is exactly what the detections are tuned for.</p></div>
+
+    <div class="pager"><a class="prev" data-target="azure"><div class="d">← Prev</div><div class="l">01 · Azure foundation</div></a><a class="next" data-target="vms"><div class="d">Next →</div><div class="l">03 · The virtual machines</div></a></div>
+  </section>
+
+  <!-- 03 VMS -->
+  <section class="panel" id="vms">
+    <div class="sec-n">Phase 1 · Build <span class="mi">— step 03</span></div>
+    <h2>The virtual machines</h2>
+    <p class="lede">Four machines, each with a clear role. Every one is deployed with no public inbound ports and SSH-key / password auth as appropriate — the fleet that becomes both the battlefield and the sensor grid.</p>
+
+    <div class="tldr">
+      <dt>domaine-control</dt><dd>Windows Server 2022 · DC for <code>proilmo.ai</code> · 10.0.1.68</dd>
+      <dt>member-server</dt><dd>Windows Server 2022 · domain-joined workstation/target · 10.0.1.69</dd>
+      <dt>nessus</dt><dd>RHEL 9 · Nessus 10.12 scanner · 10.0.1.70 · the only internet-capable host</dd>
+      <dt>splunk</dt><dd>RHEL 9.6 · Splunk Enterprise 10.4 · 10.0.1.72 · the SIEM</dd>
+    </div>
+
+    <h3>The domain controller &amp; member server</h3>
+    <p>Two Windows Server 2022 VMs form the Windows side of the lab — a domain controller and a domain-joined member server that doubles as the attacker's foothold and a detection target.</p>
+    <div class="grid2">
+      <figure><img src="img/vm-dc-review.png" alt="DC VM review" loading="lazy"><figcaption><b>FIG 03.1</b> <code>domaine-control</code> — review before deploy.</figcaption></figure>
+      <figure><img src="img/vm-member-review.png" alt="Member server VM review" loading="lazy"><figcaption><b>FIG 03.2</b> <code>member-server</code> — the future target host.</figcaption></figure>
+    </div>
+
+    <h3>The Linux side: scanner &amp; SIEM</h3>
+    <p>Two RHEL VMs carry the security tooling — a Nessus scanner and a Splunk indexer — both deployed as Trusted-launch VMs with SSH-key auth and <strong>no public inbound ports</strong>.</p>
+    <div class="grid2">
+      <figure><img src="img/vm-nessus-review.png" alt="Nessus VM review" loading="lazy"><figcaption><b>FIG 03.3</b> <code>nessus</code> — RHEL 9, SSH key, no public ports.</figcaption></figure>
+      <figure><img src="img/vm-splunk-review.png" alt="Splunk VM review" loading="lazy"><figcaption><b>FIG 03.4</b> <code>splunk</code> — RHEL 9.6, Trusted launch, secure boot + vTPM.</figcaption></figure>
+    </div>
+
+    <h3>Deployment</h3>
+    <p>Each resource deploys through ARM with a review-and-validate gate first, then rolls out as a tracked operation.</p>
+    <div class="grid2">
+      <figure><img src="img/deploy-progress.png" alt="Deployment in progress" loading="lazy"><figcaption><b>FIG 03.5</b> Deployment in progress — VNet, NSG, Bastion IP.</figcaption></figure>
+      <figure><img src="img/deploy-complete.png" alt="Deployment complete" loading="lazy"><figcaption><b>FIG 03.6</b> Deployment complete.</figcaption></figure>
+    </div>
+
+    <div class="pager"><a class="prev" data-target="network"><div class="d">← Prev</div><div class="l">02 · Network</div></a><a class="next" data-target="ad"><div class="d">Next →</div><div class="l">04 · Active Directory</div></a></div>
+  </section>
+
+  <!-- 04 AD -->
+  <section class="panel" id="ad">
+    <div class="sec-n">Phase 1 · Build <span class="mi">— step 04</span></div>
+    <h2>Active Directory</h2>
+    <p class="lede">With the hosts up, the Windows server becomes a domain controller, the member server joins the domain, and the user population that the attacks will abuse is created.</p>
+
+    <h3>Promoting the domain controller</h3>
+    <p>The first Windows Server is promoted to a domain controller for a brand-new forest, <code>proilmo.ai</code>. This is the heart of the lab — Kerberos, LDAP, and the group memberships every later attack revolves around.</p>
+    <figure><img src="img/dc-promoted.png" alt="Domain controller first run" loading="lazy"><figcaption><b>FIG 04.1</b> <code>domaine-control</code> up as the DC for <code>proilmo.ai</code>.</figcaption></figure>
+
+    <h3>Joining the member server</h3>
+    <p>The member server joins the domain and proves connectivity to the DC over the private subnet — the trust relationship that makes domain authentication (and domain attacks) possible.</p>
+    <figure><img src="img/member-ping-dc.png" alt="Member server reaching the DC" loading="lazy"><figcaption><b>FIG 04.2</b> The member server resolving and reaching <code>domaine-control</code> on 10.0.1.68.</figcaption></figure>
+
+    <h3>Users &amp; privilege</h3>
+    <p>I created a normal domain user (the low-privilege account an attacker would land on) and a privileged administrative account — plus, later, the deliberately weak service account that Loop 1 feeds on.</p>
+    <div class="grid2">
+      <figure><img src="img/domain-user.png" alt="Standard domain user" loading="lazy"><figcaption><b>FIG 04.3</b> A standard domain user — the attacker's starting point.</figcaption></figure>
+      <figure><img src="img/privileged-user.png" alt="Privileged user" loading="lazy"><figcaption><b>FIG 04.4</b> A privileged account — the prize.</figcaption></figure>
+    </div>
+
+    <div class="note scope"><span class="lbl">Now the lab is "the target"</span><p>At this point the environment is a realistic small enterprise: a DC, a member host, real users and groups. Everything from here is assessment and attack.</p></div>
+
+    <div class="pager"><a class="prev" data-target="vms"><div class="d">← Prev</div><div class="l">03 · Virtual machines</div></a><a class="next" data-target="nessus-setup"><div class="d">Next →</div><div class="l">05 · Nessus deployment</div></a></div>
+  </section>
+
+  <!-- 05 NESSUS SETUP -->
+  <section class="panel" id="nessus-setup">
+    <div class="sec-n">Phase 2 · Assess <span class="mi">— step 05</span></div>
+    <h2>Nessus deployment</h2>
+    <p class="lede">Before attacking, measure. Tenable Nessus becomes the lab's vulnerability scanner — but standing it up inside a locked-down private subnet is itself an exercise in controlled connectivity.</p>
+
+    <h3>The one host allowed online</h3>
+    <p>Because the private subnet has no default outbound, Nessus (which needs plugin feed updates) is the single host granted internet reachability. Supporting storage — a blob account with a private endpoint — is created so artefacts stay inside the VNet rather than traversing the public internet.</p>
+    <figure><img src="img/blob-endpoint.png" alt="Blob storage with private endpoint" loading="lazy"><figcaption><b>FIG 05.1</b> Storage account with a private endpoint — data stays on the VNet.</figcaption></figure>
+
+    <h3>Install &amp; start</h3>
+    <p>Nessus 10.12 is installed on the RHEL host and the service is brought up.</p>
+    <figure><img src="img/nessus-running.png" alt="Nessus installed and running" loading="lazy"><figcaption><b>FIG 05.2</b> Nessus installed and the <code>nessusd</code> service started.</figcaption></figure>
+
+    <h3>Troubleshooting: reaching the console</h3>
+    <p>First attempt to reach the Nessus web console (port 8834) from the DC failed — exactly the behaviour you'd want from a default-deny network.</p>
+    <figure><img src="img/nessus-conn-fail.png" alt="Cannot reach Nessus console" loading="lazy"><figcaption><b>FIG 05.3</b> <code>Test-NetConnection</code> to 8834 fails — the NSG and host firewall are both closed.</figcaption></figure>
+    <p>The fix was two scoped changes: an inbound NSG rule for 8834 on the private subnet, and opening 8834 on the RHEL host firewall.</p>
+    <div class="grid2">
+      <figure><img src="img/nessus-nsg-fix.png" alt="NSG rule for 8834" loading="lazy"><figcaption><b>FIG 05.4</b> Scoped inbound NSG rule for the Nessus console.</figcaption></figure>
+      <figure><img src="img/nessus-firewall.png" alt="firewalld open 8834" loading="lazy"><figcaption><b>FIG 05.5</b> <code>firewall-cmd --add-port=8834/tcp</code> on the host.</figcaption></figure>
+    </div>
+
+    <div class="note"><span class="lbl">Note</span><p>Connectivity problems like this are the honest part of lab work — a closed network does its job, and you open exactly the one path you need, scoped to exactly the one port.</p></div>
+
+    <div class="pager"><a class="prev" data-target="ad"><div class="d">← Prev</div><div class="l">04 · Active Directory</div></a><a class="next" data-target="nessus-scan"><div class="d">Next →</div><div class="l">06 · Vulnerability scanning</div></a></div>
+  </section>
+
+  <!-- 06 NESSUS SCAN -->
+  <section class="panel" id="nessus-scan">
+    <div class="sec-n">Phase 2 · Assess <span class="mi">— step 06</span></div>
+    <h2>Vulnerability scanning</h2>
+    <p class="lede">With Nessus reachable, the assessment runs in layers: discover what's alive, scan it unauthenticated, then earn credentials and scan the domain controller deeply.</p>
+
+    <h3>Host discovery</h3>
+    <p>A Host Discovery scan across <code>10.0.1.64/26</code> maps the live estate — the DC, member server, Nessus and Splunk all resolve by their internal FQDNs.</p>
+    <div class="grid2">
+      <figure><img src="img/hostdisc-launch.png" alt="Host discovery launched" loading="lazy"><figcaption><b>FIG 06.1</b> Host-discovery scan launched.</figcaption></figure>
+      <figure><img src="img/hostdisc-running.png" alt="Host discovery running" loading="lazy"><figcaption><b>FIG 06.2</b> Discovery in progress.</figcaption></figure>
+    </div>
+    <figure><img src="img/hostdisc-done.png" alt="Host discovery complete" loading="lazy"><figcaption><b>FIG 06.3</b> 62 hosts enumerated, each named lab VM identified by FQDN.</figcaption></figure>
+
+    <h3>Un-credentialed network scan</h3>
+    <p>A Basic Network Scan runs against the same range. As expected, an un-credentialed scan sees surface only — it even reports authentication failures, which is the natural segue into credentialed scanning.</p>
+    <div class="grid2">
+      <figure><img src="img/netscan-config.png" alt="Network scan config" loading="lazy"><figcaption><b>FIG 06.4</b> "first network scan" targeting 10.0.1.64/26.</figcaption></figure>
+      <figure><img src="img/netscan-results.png" alt="Network scan results" loading="lazy"><figcaption><b>FIG 06.5</b> Un-credentialed results — limited depth.</figcaption></figure>
+    </div>
+
+    <h3>Earning credentials: a scan service account</h3>
+    <p>Real vulnerability data needs authenticated checks. I created a dedicated <code>Nessus.svc</code> domain account, applied the GPO that credentialed Windows scans require (the "Classic" sharing/security model), and loaded the credentials into the scan policy.</p>
+    <div class="grid2">
+      <figure><img src="img/nessus-svc-user.png" alt="Create nessus.svc account" loading="lazy"><figcaption><b>FIG 06.6</b> Creating the <code>Nessus.svc</code> scan account.</figcaption></figure>
+      <figure><img src="img/nessus-svc-confirm.png" alt="nessus.svc confirmed" loading="lazy"><figcaption><b>FIG 06.7</b> Account confirmed in AD.</figcaption></figure>
+    </div>
+    <figure><img src="img/nessus-gpo.png" alt="Nessus scan GPO" loading="lazy"><figcaption><b>FIG 06.8</b> The GPO enabling credentialed scanning.</figcaption></figure>
+    <figure><img src="img/netscan-creds.png" alt="Windows credentials in scan policy" loading="lazy"><figcaption><b>FIG 06.9</b> Windows credentials loaded into the scan policy (secure defaults: no cleartext, NTLMv1 disabled). Password is UI-masked.</figcaption></figure>
+
+    <h3>Troubleshooting &amp; the successful DC scan</h3>
+    <p>The first credentialed attempts failed on OS-patch-assessment / SMB login — classic Nessus plugin #21745 territory. After fixing the credential and policy settings, the credentialed DC scan finally passed authentication and returned real depth: <strong>8 high-severity</strong> findings plus hundreds of informational items.</p>
+    <div class="grid2">
+      <figure><img src="img/dc-scan-troubleshoot.png" alt="DC scan troubleshooting" loading="lazy"><figcaption><b>FIG 06.10</b> Working through the credentialed-scan failures.</figcaption></figure>
+      <figure><img src="img/dc-scan-done.png" alt="DC scan success" loading="lazy"><figcaption><b>FIG 06.11</b> Authenticated DC scan — Auth Pass, 8 high + 264 info.</figcaption></figure>
+    </div>
+
+    <div class="note scope"><span class="lbl">Baseline captured</span><p>The credentialed scan is the defender's "before" picture — a measured view of the domain's weaknesses that the purple-team loops then validate by exploiting and fixing the most interesting ones.</p></div>
+
+    <div class="pager"><a class="prev" data-target="nessus-setup"><div class="d">← Prev</div><div class="l">05 · Nessus deployment</div></a><a class="next" data-target="siem"><div class="d">Next →</div><div class="l">07 · Splunk SIEM</div></a></div>
+  </section>
+
+  <!-- 07 SIEM -->
+  <section class="panel" id="siem">
+    <div class="sec-n">Phase 2 · Instrument <span class="mi">— step 07</span></div>
+    <h2>Splunk SIEM pipeline</h2>
+    <p class="lede">Detection needs eyes. A Splunk Enterprise indexer plus Universal Forwarders on the Windows hosts turn scattered event logs into a searchable, alertable stream.</p>
+
+    <h3>Standing up Splunk</h3>
+    <p>Splunk Enterprise 10.4 runs on the RHEL SIEM host, with two indexes prepared: <code>wineventlog</code> for Windows Security/System logs and <code>sysmon</code> for Sysmon telemetry.</p>
+    <figure><img src="img/splunk-up.png" alt="Splunk installed and launched" loading="lazy"><figcaption><b>FIG 07.1</b> Splunk Enterprise up and serving the web console.</figcaption></figure>
+
+    <h3>Universal Forwarders on the Windows hosts</h3>
+    <p>Each Windows host runs a Splunk Universal Forwarder. Getting the Sysmon channel to forward required switching the UF service to run as <code>LocalSystem</code> so it could read the operational log — then restarting the forwarder to pick up the new inputs.</p>
+    <figure><img src="img/uf-restart.png" alt="Universal Forwarder restart" loading="lazy"><figcaption><b>FIG 07.2</b> Restarting the Universal Forwarder after wiring its inputs.</figcaption></figure>
+
+    <h3>Windows events flowing</h3>
+    <p>With forwarders reporting, Windows Security and System events land in <code>wineventlog</code> and are searchable in near-real-time — the foundation every detection in Phase 3 is built on.</p>
+    <figure><img src="img/winlog-pipeline.png" alt="Windows event pipeline in Splunk" loading="lazy"><figcaption><b>FIG 07.3</b> Windows Event Log flowing into Splunk from the domain hosts.</figcaption></figure>
+
+    <div class="pager"><a class="prev" data-target="nessus-scan"><div class="d">← Prev</div><div class="l">06 · Vulnerability scanning</div></a><a class="next" data-target="logging"><div class="d">Next →</div><div class="l">08 · Endpoint telemetry</div></a></div>
+  </section>
+
+  <!-- 08 LOGGING -->
+  <section class="panel" id="logging">
+    <div class="sec-n">Phase 2 · Instrument <span class="mi">— step 08</span></div>
+    <h2>Endpoint telemetry</h2>
+    <p class="lede">Default Windows logging is not enough to catch modern attacks. Sysmon plus a dedicated audit GPO give the process-level and policy-level visibility the detections depend on.</p>
+
+    <h3>Sysmon everywhere</h3>
+    <p>Sysmon (with the SwiftOnSecurity config) is deployed to the Windows hosts and its operational channel forwarded into the <code>sysmon</code> index. I removed <code>renderXml</code> from the config so native field names — <code>Image</code>, <code>CommandLine</code>, <code>ParentImage</code>, <code>User</code> — parse cleanly in Splunk, which makes detection searches dramatically simpler.</p>
+    <figure><img src="img/sysmon-pipeline.png" alt="Sysmon pipeline in Splunk" loading="lazy"><figcaption><b>FIG 08.1</b> Sysmon process/image/network events arriving in the <code>sysmon</code> index.</figcaption></figure>
+
+    <h3>Audit &amp; PowerShell logging by GPO</h3>
+    <p>A GPO, <code>Lab-Audit-Logging</code>, turns on the advanced audit policy and PowerShell <strong>script-block logging (event 4104)</strong>. One gap I found and fixed along the way: "Security Group Management" auditing wasn't actually taking effect, so I forced it with <code>auditpol</code> — without it, Loop 3 (privilege escalation) would have been invisible.</p>
+
+    <div class="note warn"><span class="lbl">Lesson</span><p>A detection is only as good as the log it reads. Confirming that audit subcategories are <em>actually</em> enabled — not just set in the GPO — is a step that's easy to skip and expensive to miss.</p></div>
+
+    <h3>The detectable surface, by loop</h3>
+    <div class="tldr">
+      <dt>Kerberoasting</dt><dd>Security <code>4769</code> — RC4 ticket requests (<code>0x17</code>)</dd>
+      <dt>LSASS dump</dt><dd>Sysmon <code>EID 1 / 11</code> — process + <code>lsass.dmp</code> file create</dd>
+      <dt>Privilege esc.</dt><dd>Security <code>4728</code> — member added to a privileged group</dd>
+    </div>
+
+    <div class="pager"><a class="prev" data-target="siem"><div class="d">← Prev</div><div class="l">07 · Splunk SIEM</div></a><a class="next" data-target="kerb"><div class="d">Next →</div><div class="l">09 · Loop 1 · Kerberoasting</div></a></div>
+  </section>
+
+  <!-- 09 KERBEROASTING -->
+  <section class="panel" id="kerb">
+    <div class="sec-n">Phase 3 · Purple-team loop 1 <span class="mi">— step 09</span></div>
+    <h2>Loop 1 · Kerberoasting</h2>
+    <div class="chips"><span class="chip on">MITRE T1558.003</span><span class="chip">Credential access</span><span class="chip">attack → detect → alert → fix</span></div>
+    <p class="lede">Any domain user can request a service ticket for an account with an SPN, then crack it offline. It's one of the most reliable AD attacks — and it leaves a specific, catchable footprint.</p>
+    <figure><img src="img/kerb-banner.png" alt="Loop 1 banner" loading="lazy"><figcaption><b>FIG 09.0</b> The plan for this loop: lightweight, built-in PowerShell, from the member server as a domain user — enough to generate a detectable footprint without an AV fight.</figcaption></figure>
+
+    <h3>① Plant — a weak service account</h3>
+    <p>To make the loop realistic I planted a service account (<code>svc-sql</code>) with a crackable password and registered an SPN on it — the exact misconfiguration Kerberoasting hunts for.</p>
+    <div class="grid2">
+      <figure><img src="img/kerb-plant.png" alt="Create weak service account" loading="lazy"><figcaption><b>FIG 09.1</b> Planting <code>svc-sql</code>. Password redacted.</figcaption></figure>
+      <figure><img src="img/kerb-spn.png" alt="setspn registration" loading="lazy"><figcaption><b>FIG 09.2</b> <code>setspn</code> registers <code>MSSQLSvc/...:1433</code> on the account.</figcaption></figure>
+    </div>
+
+    <h3>② Attack — request the ticket</h3>
+    <p>From the member server, as an ordinary domain user, built-in .NET/PowerShell requests the service ticket — no Mimikatz, no Rubeus, nothing for AV to flag. The ticket (and its crackable hash) comes straight out of Kerberos.</p>
+    <figure><img src="img/kerb-request.png" alt="Kerberoast request" loading="lazy"><figcaption><b>FIG 09.3</b> Requesting the <code>svc-sql</code> service ticket as a normal user.</figcaption></figure>
+
+    <h3>③ Detect — RC4 ticket requests in Splunk</h3>
+    <p>The request shows up on the DC as Security event <code>4769</code> with RC4 encryption (<code>0x17</code>) — the hallmark of a roasting attempt. The Splunk search that catches it:</p>
+    <pre><code><span class="c">index=wineventlog EventCode=4769 Ticket_Encryption_Type=0x17</span>
+| stats count by Account_Name, Service_Name, src_ip
+| where count &gt; 0</code></pre>
+    <figure><img src="img/kerb-detect.png" alt="Kerberoast detection in Splunk" loading="lazy"><figcaption><b>FIG 09.4</b> The attack surfaced in Splunk — RC4 service-ticket request against <code>svc-sql</code>.</figcaption></figure>
+
+    <h3>④ Alert — make it automatic</h3>
+    <p>The search is saved as a scheduled Splunk alert so the next roast fires a notification instead of waiting for a human to go looking.</p>
+    <figure><img src="img/kerb-alert.png" alt="Kerberoast alert" loading="lazy"><figcaption><b>FIG 09.5</b> Promoted to a saved, scheduled alert.</figcaption></figure>
+
+    <h3>⑤ Remediate &amp; re-test</h3>
+    <p>Fix the root cause: reset the service account to a long random password (uncrackable even if roasted) and force AES, removing RC4 support entirely. Re-running the attack no longer yields a crackable <code>0x17</code> ticket.</p>
+    <figure><img src="img/kerb-remediate.png" alt="Kerberoast remediation" loading="lazy"><figcaption><b>FIG 09.6</b> 28-char random password + <code>msDS-SupportedEncryptionTypes=24</code> (AES only).</figcaption></figure>
+
+    <div class="verdict">
+      <div class="no"><div class="h">● Red — before</div><p>Any domain user could roast <code>svc-sql</code> and crack it offline to own a service identity.</p></div>
+      <div class="ok"><div class="h">● Blue — after</div><p>RC4 requests alert in real time; AES-only + a 28-char secret make the ticket worthless to crack.</p></div>
+    </div>
+
+    <div class="pager"><a class="prev" data-target="logging"><div class="d">← Prev</div><div class="l">08 · Endpoint telemetry</div></a><a class="next" data-target="lsass"><div class="d">Next →</div><div class="l">10 · Loop 2 · LSASS dumping</div></a></div>
+  </section>
+
+  <!-- 10 LSASS -->
+  <section class="panel" id="lsass">
+    <div class="sec-n">Phase 3 · Purple-team loop 2 <span class="mi">— step 10</span></div>
+    <h2>Loop 2 · LSASS dumping</h2>
+    <div class="chips"><span class="chip on">MITRE T1003.001</span><span class="chip">Credential access</span><span class="chip">attack → detect → alert → fix</span></div>
+    <p class="lede">LSASS holds live credentials in memory. Dumping it is the classic path to lateral movement — and a great test of whether both the EDR and the SIEM are doing their jobs.</p>
+
+    <h3>① Attack — and watch Defender bite</h3>
+    <p>Using the living-off-the-land <code>comsvcs.dll</code> MiniDump technique (<code>rundll32</code> against the LSASS PID), I attempted to dump process memory. Microsoft Defender's attack-surface-reduction rule blocked it outright — a win for the EDR layer, captured on camera.</p>
+    <figure><img src="img/lsass-defender-block.png" alt="Defender blocks LSASS dump" loading="lazy"><figcaption><b>FIG 10.1</b> Defender ASR blocks the credential-theft attempt.</figcaption></figure>
+
+    <h3>② Detect — command line &amp; dump artefact</h3>
+    <p>Even a blocked attempt is loud. Sysmon records the <code>rundll32 ... comsvcs.dll, MiniDump</code> command line (EID 1) and, when a dump does land, the <code>lsass.dmp</code> file creation (EID 11). Catching both in Splunk:</p>
+    <pre><code><span class="c">index=sysmon (EventCode=1 CommandLine="*comsvcs*MiniDump*")</span>
+       <span class="c">OR (EventCode=11 TargetFilename="*lsass*.dmp")</span>
+| table _time, host, Image, CommandLine, TargetFilename</code></pre>
+    <div class="grid2">
+      <figure><img src="img/lsass-cmdline.png" alt="LSASS command line in Sysmon" loading="lazy"><figcaption><b>FIG 10.2</b> The MiniDump command line caught via Sysmon EID 1.</figcaption></figure>
+      <figure><img src="img/lsass-detect.png" alt="lsass.dmp file-create detection" loading="lazy"><figcaption><b>FIG 10.3</b> The <code>lsass.dmp</code> artefact caught via Sysmon EID 11.</figcaption></figure>
+    </div>
+
+    <h3>③ Remediate — raise the floor</h3>
+    <p>Defence in depth on top of the EDR win: explicitly enable the Defender ASR rule for LSASS theft, and turn on <strong>LSA Protection (RunAsPPL)</strong> so LSASS runs as a protected process — blocking memory reads even from local admins.</p>
+    <figure><img src="img/lsass-remediate.png" alt="LSASS remediation" loading="lazy"><figcaption><b>FIG 10.4</b> ASR rule enabled + <code>RunAsPPL=1</code> for LSA Protection.</figcaption></figure>
+
+    <div class="verdict">
+      <div class="no"><div class="h">● Red — before</div><p>Memory-dumping LSASS to harvest live credentials for lateral movement.</p></div>
+      <div class="ok"><div class="h">● Blue — after</div><p>Blocked by ASR, alerted in Splunk on command line + dump file, and hardened with LSA Protection (PPL).</p></div>
+    </div>
+
+    <div class="pager"><a class="prev" data-target="kerb"><div class="d">← Prev</div><div class="l">09 · Kerberoasting</div></a><a class="next" data-target="privesc"><div class="d">Next →</div><div class="l">11 · Loop 3 · Privilege escalation</div></a></div>
+  </section>
+
+  <!-- 11 PRIVESC -->
+  <section class="panel" id="privesc">
+    <div class="sec-n">Phase 3 · Purple-team loop 3 <span class="mi">— step 11</span></div>
+    <h2>Loop 3 · Privilege escalation</h2>
+    <div class="chips"><span class="chip on">MITRE T1098</span><span class="chip">Persistence / priv-esc</span><span class="chip">attack → detect → alert → fix</span></div>
+    <p class="lede">The quietest, most dangerous move in AD: add an account to a privileged group. If nobody is watching group membership, an attacker becomes a Domain Admin without a single exploit.</p>
+
+    <h3>① Attack — join the admins</h3>
+    <p>With a foothold, add a controlled account to <strong>Domain Admins</strong> — an account-manipulation persistence/escalation technique that uses nothing but legitimate directory operations.</p>
+    <figure><img src="img/privesc-attack.png" alt="Privilege escalation attack" loading="lazy"><figcaption><b>FIG 11.1</b> Adding a member to the Domain Admins group.</figcaption></figure>
+
+    <h3>② Detect — group-membership change</h3>
+    <p>This is exactly where the audit-policy gap from step 08 mattered. With "Security Group Management" auditing forced on, the change raises Security event <code>4728</code>, and Splunk catches it:</p>
+    <pre><code><span class="c">index=wineventlog EventCode=4728</span>
+       <span class="c">Group_Name="Domain Admins"</span>
+| table _time, Member_Name, Group_Name, Subject_Account_Name</code></pre>
+    <figure><img src="img/privesc-detect.png" alt="Privilege escalation detection" loading="lazy"><figcaption><b>FIG 11.2</b> The privileged-group addition surfaced in Splunk (event 4728).</figcaption></figure>
+
+    <h3>③ Alert — watch the crown jewels</h3>
+    <p>Saved as a high-priority alert: any addition to a privileged group fires immediately. Membership of groups like Domain Admins should change rarely and never without someone knowing.</p>
+    <figure><img src="img/privesc-alert.png" alt="Privilege escalation alert" loading="lazy"><figcaption><b>FIG 11.3</b> "Member Added to Privileged Group (T1098)" saved as a Splunk alert.</figcaption></figure>
+
+    <div class="verdict">
+      <div class="no"><div class="h">● Red — before</div><p>Silent elevation to Domain Admin via a legitimate group change — invisible without the right audit subcategory.</p></div>
+      <div class="ok"><div class="h">● Blue — after</div><p>Audit policy forced on, event 4728 alerting in real time on every privileged-group addition.</p></div>
+    </div>
+
+    <div class="pager"><a class="prev" data-target="lsass"><div class="d">← Prev</div><div class="l">10 · LSASS dumping</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">12 · Takeaways &amp; roadmap</div></a></div>
+  </section>
+
+  <!-- 12 TAKEAWAYS -->
+  <section class="panel" id="takeaways">
+    <div class="sec-n">Wrap-up <span class="mi">— step 12</span></div>
+    <h2>Takeaways &amp; roadmap</h2>
+    <p class="lede">The lab closed three full purple-team loops against a self-built Azure AD environment — every attack carried from exploitation through detection to a verified fix.</p>
+
+    <h3>What this proves</h3>
+    <ul>
+      <li><b>Secure cloud foundations.</b> Segmented VNet, private subnet with no default outbound, no public IPs, Bastion-only access, budget + Defender guardrails.</li>
+      <li><b>Real detection engineering.</b> A working Splunk pipeline over Windows Event Log + Sysmon, with tuned searches saved as alerts for three distinct MITRE techniques.</li>
+      <li><b>End-to-end purple teaming.</b> Not just "I ran an attack" — each one is detected, alerted, remediated and re-tested.</li>
+      <li><b>Honest troubleshooting.</b> Credentialed-scan failures, forwarder service accounts, a silent audit-policy gap — found and fixed, not hidden.</li>
+    </ul>
+
+    <h3>Coming next</h3>
+    <p>This report is a living document. The next build connects a local Kali box into the Azure network to open up the attacker toolkit properly:</p>
+    <div class="feat">
+      <div><div class="n">13</div><div class="t">DCSync from Kali</div><div class="s">Replicate directory secrets with Impacket — and detect event 4662.</div></div>
+      <div><div class="n">14</div><div class="t">BloodHound</div><div class="s">Map and prune real attack paths across the domain.</div></div>
+      <div><div class="n">15</div><div class="t">Responder / CME</div><div class="s">LLMNR/NBT-NS poisoning and spraying — with the detections to match.</div></div>
+      <div><div class="n">+</div><div class="t">Hardening</div><div class="s">DISA/CIS baselines applied and re-scanned to show the delta.</div></div>
+    </div>
+    <div class="note scope"><span class="lbl">Check back</span><p>New steps land in the left menu as each engagement is run. The "Coming soon" items there are already in progress.</p></div>
+
+    <div class="foot">Proilmo · Azure AD purple-team lab · a living report — more loops on the way.</div>
+
+    <div class="pager"><a class="prev" data-target="privesc"><div class="d">← Prev</div><div class="l">11 · Privilege escalation</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">13 · DCSync (coming soon)</div></a></div>
+  </section>
+
+  </div></main>
+</div>
+
+<script>
+(function(){
+  var links = Array.prototype.slice.call(document.querySelectorAll('[data-target]'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('.panel'));
+  var side = document.getElementById('side');
+  var body = document.body;
+  var order = panels.map(function(p){return p.id;});
+
+  function closeMenu(){ body.classList.remove('menu'); }
+
+  function show(id, push){
+    if(order.indexOf(id) === -1){ id = order[0]; }
+    panels.forEach(function(p){ p.classList.toggle('on', p.id === id); });
+    document.querySelectorAll('.side a.step').forEach(function(a){
+      a.classList.toggle('on', a.getAttribute('data-target') === id);
+    });
+    if(push){ history.pushState(null,'','#'+id); }
+    window.scrollTo(0,0);
+    var m = document.querySelector('.main'); if(m){ m.scrollTop = 0; }
+    closeMenu();
+  }
+
+  links.forEach(function(a){
+    a.addEventListener('click', function(e){
+      e.preventDefault();
+      show(a.getAttribute('data-target'), true);
+    });
+  });
+
+  window.addEventListener('popstate', function(){
+    show((location.hash||'').replace('#','') || order[0], false);
+  });
+
+  // burger
+  var burger = document.getElementById('burger');
+  var scrim = document.getElementById('scrim');
+  if(burger){ burger.addEventListener('click', function(){ body.classList.toggle('menu'); }); }
+  if(scrim){ scrim.addEventListener('click', closeMenu); }
+
+  // initial
+  show((location.hash||'').replace('#','') || order[0], false);
+})();
+</script>
+</body>
+</html>
