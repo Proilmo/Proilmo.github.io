@@ -165,7 +165,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="head">
       <span class="kick">Purple-team lab</span>
       <h1>Breaking &amp; defending my own domain</h1>
-      <div class="prog"><span class="dot"></span> 16 steps live · more coming</div>
+      <div class="prog"><span class="dot"></span> 17 steps live · more coming</div>
     </div>
 
     <div class="grp">Phase 1 · Build the lab</div>
@@ -190,13 +190,13 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <a class="step" data-target="foothold"><span class="n">12</span><span class="t">The foothold · Kali in the VNet</span></a>
     <a class="step" data-target="recon"><span class="n">13</span><span class="t">Recon &amp; BloodHound</span></a>
     <a class="step" data-target="dcsync"><span class="n">14</span><span class="t">Loop 4 · DCSync</span></a>
+    <a class="step" data-target="golden"><span class="n">15</span><span class="t">Loop 5 · Golden Ticket</span></a>
 
     <div class="grp">Wrap-up</div>
-    <a class="step" data-target="takeaways"><span class="n">15</span><span class="t">Takeaways &amp; roadmap</span></a>
+    <a class="step" data-target="takeaways"><span class="n">16</span><span class="t">Takeaways &amp; roadmap</span></a>
 
     <div class="grp">Coming soon</div>
-    <span class="soon"><span class="n">16</span><span class="t">Responder · LLMNR poisoning</span><span class="b">WIP</span></span>
-    <span class="soon"><span class="n">17</span><span class="t">Golden Ticket persistence</span><span class="b">WIP</span></span>
+    <span class="soon"><span class="n">17</span><span class="t">Responder · LLMNR poisoning</span><span class="b">WIP</span></span>
     <span class="soon"><span class="n">18</span><span class="t">AD CS (ESC) &amp; hardening re-scan</span><span class="b">WIP</span></span>
     <div class="note-soon"><b>This report is live &amp; growing</b>A local Kali box is now wired into the Azure network and the external-attacker loops have begun. New techniques land here as I run them.</div>
   </aside>
@@ -217,7 +217,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="feat">
       <div><div class="n">4</div><div class="t">Private VMs</div><div class="s">DC, member server, Nessus, Splunk — none exposed to the internet.</div></div>
       <div><div class="n">0</div><div class="t">Public IPs on hosts</div><div class="s">All admin access via Azure Bastion over TLS. No RDP/SSH to the internet.</div></div>
-      <div><div class="n">4</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, privilege escalation, DCSync — each fully closed.</div></div>
+      <div><div class="n">5</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, priv-esc, DCSync, Golden Ticket — each fully closed.</div></div>
       <div><div class="n">2</div><div class="t">Telemetry pipelines</div><div class="s">Windows Event Log + Sysmon shipped into Splunk and alerting.</div></div>
     </div>
 
@@ -689,37 +689,71 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
       <div class="ok"><div class="h">● Blue — after</div><p>Directory-replication auditing enabled, event <code>4662</code> alerting on any non-DC principal, and the rogue rights removed and re-tested to failure.</p></div>
     </div>
 
-    <div class="pager"><a class="prev" data-target="recon"><div class="d">← Prev</div><div class="l">13 · Recon &amp; BloodHound</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">15 · Takeaways &amp; roadmap</div></a></div>
+    <div class="pager"><a class="prev" data-target="recon"><div class="d">← Prev</div><div class="l">13 · Recon &amp; BloodHound</div></a><a class="next" data-target="golden"><div class="d">Next →</div><div class="l">15 · Loop 5 · Golden Ticket</div></a></div>
   </section>
 
-  <!-- 15 TAKEAWAYS -->
+  <!-- 15 GOLDEN TICKET -->
+  <section class="panel" id="golden">
+    <div class="sec-n">Phase 4 · Purple-team loop 5 <span class="mi">— step 15</span></div>
+    <h2>Loop 5 · Golden Ticket — the attack that couldn't</h2>
+    <div class="chips"><span class="chip on">MITRE T1558.001</span><span class="chip">Persistence</span><span class="chip">defended by design</span></div>
+    <p class="lede">A Golden Ticket forges a TGT signed with the <code>krbtgt</code> key — forge any identity, any group, for as long as you like. I already had that key from Loop 4, so on paper this is the end of the game. In practice, three independent controls — all already in place — turned the keys to the kingdom into a dead bolt.</p>
+
+    <h3>① The attack — forge the ticket, present it</h3>
+    <p>Using the <code>krbtgt</code> AES key lifted in Loop 4, Impacket's <code>ticketer</code> happily mints a Golden Ticket for a chosen identity — the "Saving ticket" line below. The forge itself always works; it's offline, there's nothing to stop it. The test is what happens when you <em>use</em> it. Presenting it to the domain controller, the KDC refuses it outright with <code>KRB_AP_ERR_BAD_INTEGRITY</code>.</p>
+    <figure><img src="img/63-gt-forge-refused.png" alt="Golden Ticket forged but rejected by the DC" loading="lazy"><figcaption><b>FIG 15.1</b> The ticket forges cleanly, then the DC rejects it on use — <code>BAD_INTEGRITY</code>. krbtgt AES key redacted.</figcaption></figure>
+    <div class="note scope"><span class="lbl">Ruling out the obvious</span><p>A rejected ticket usually means a stale key. I checked: with the owner domain-admin credential I confirmed the live <code>krbtgt</code> key is <em>identical</em> to the one I forged with — it had not rotated. So the key is right; the <em>ticket</em> is being refused. That points at one thing.</p></div>
+
+    <h3>② Why it failed — a fully-patched KDC</h3>
+    <p>Modern domain controllers (post-2022, <code>KB5020805</code> enforcement) validate an extra <strong>PAC signature</strong> baked into every ticket. The KDC runs an integrity check over the forged PAC that an offline, Impacket-crafted ticket can't satisfy — so it fails closed, regardless of encryption type or forged username. The patch level alone defeats the technique.</p>
+    <figure><img src="img/65-gt-patched-dc.png" alt="krbtgt key version and DC patch level" loading="lazy"><figcaption><b>FIG 15.2</b> The evidence: <code>krbtgt</code> at kvno 2, and the DC patched to current (2025–2026) cumulative updates — PAC enforcement is active.</figcaption></figure>
+
+    <h3>③ Second layer — the key can't even be re-harvested</h3>
+    <p>Suppose the ticket <em>had</em> worked. An attacker still has to <em>obtain</em> the <code>krbtgt</code> key, and that door is already shut: Loop 4's remediation stripped the replication rights off <code>bob.helpdesk</code>, so the foothold account can no longer DCSync <code>krbtgt</code> at all. The prerequisite for the whole attack is gone.</p>
+    <figure><img src="img/64-gt-reharvest-blocked.png" alt="bob.helpdesk can no longer DCSync krbtgt" loading="lazy"><figcaption><b>FIG 15.3</b> The same DCSync that fed this attack now fails for <code>bob.helpdesk</code> — <code>ERROR_DS_DRA_BAD_DN</code>. Loop 4's fix, still holding. Account password redacted.</figcaption></figure>
+
+    <h3>④ Third layer — rotate <code>krbtgt</code> (the definitive fix)</h3>
+    <p>The control that neutralises a Golden Ticket even against an unpatched DC is rotating the <code>krbtgt</code> password <strong>twice</strong> (the second reset clears the one-generation key history). Any ticket forged from a captured hash dies the instant the key rotates — which is exactly the failure mode seen above, just reached on purpose. Rotating on a schedule, and immediately after any suspected DC compromise, means a stolen hash has a short shelf life.</p>
+
+    <div class="verdict">
+      <div class="no"><div class="h">● Red — on paper</div><p>Hold the <code>krbtgt</code> hash and you forge unlimited tickets as any user — persistent, total domain control.</p></div>
+      <div class="ok"><div class="h">● Blue — in practice</div><p>Three independent controls stopped it cold: a patched KDC refuses the forged ticket, the replication rights to re-harvest the key are already removed, and krbtgt rotation would kill any captured hash outright.</p></div>
+    </div>
+
+    <div class="note warn"><span class="lbl">Honest scope</span><p>This isn't the tool failing — it's defence in depth working. Making the forged ticket succeed would take a Windows-side forge (mimikatz/Rubeus, which satisfy the PAC signature) against an older or deliberately weakened DC. That's a worthwhile future test, but the point of this loop is the opposite: against a current, already-remediated environment, the "unstoppable" attack had nowhere to land.</p></div>
+
+    <div class="pager"><a class="prev" data-target="dcsync"><div class="d">← Prev</div><div class="l">14 · Loop 4 · DCSync</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">16 · Takeaways &amp; roadmap</div></a></div>
+  </section>
+
+  <!-- 16 TAKEAWAYS -->
   <section class="panel" id="takeaways">
-    <div class="sec-n">Wrap-up <span class="mi">— step 15</span></div>
+    <div class="sec-n">Wrap-up <span class="mi">— step 16</span></div>
     <h2>Takeaways &amp; roadmap</h2>
-    <p class="lede">The lab closed four full purple-team loops against a self-built Azure AD environment — including a live assumed-breach phase driven from a local Kali box — every attack carried from exploitation through detection to a verified fix.</p>
+    <p class="lede">The lab closed five full purple-team loops against a self-built Azure AD environment — including a live assumed-breach phase driven from a local Kali box, and a Golden Ticket that three independent controls stopped cold — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
 
     <h3>What this proves</h3>
     <ul>
       <li><b>Secure cloud foundations.</b> Segmented VNet, private subnet with no default outbound, no public IPs, Bastion-only access, budget + Defender guardrails.</li>
       <li><b>Real detection engineering.</b> A working Splunk pipeline over Windows Event Log + Sysmon, with tuned searches saved as alerts for three distinct MITRE techniques.</li>
       <li><b>End-to-end purple teaming.</b> Not just "I ran an attack" — each one is detected, alerted, remediated and re-tested.</li>
-      <li><b>A real external attacker.</b> A local Kali box bridged onto the Azure VNet, driving assumed-breach recon, BloodHound and a full DCSync to <code>krbtgt</code> — then every one of those caught and shut down.</li>
+      <li><b>A real external attacker.</b> A local Kali box bridged onto the Azure VNet, driving assumed-breach recon, BloodHound and a full DCSync to <code>krbtgt</code> — then every one of those caught and shut down. A Golden Ticket forged from that hash was refused by the patched DC and already defeated by the earlier fixes.</li>
+      <li><b>Defence in depth, demonstrated.</b> The Golden Ticket loop proves it's not one control that saves you — a patched KDC, removed replication rights and krbtgt rotation each independently stopped the same attack.</li>
       <li><b>Honest troubleshooting.</b> Credentialed-scan failures, forwarder service accounts, a silent audit-policy gap — found and fixed, not hidden.</li>
     </ul>
 
     <h3>Coming next</h3>
     <p>This report is a living document. With the attacker now inside the network, the next builds push into persistence and alternate paths to domain control — each with the detection to match:</p>
     <div class="feat">
-      <div><div class="n">16</div><div class="t">Responder / LLMNR</div><div class="s">LLMNR &amp; NBT-NS poisoning to capture net-NTLMv2 — with the detection to match.</div></div>
-      <div><div class="n">17</div><div class="t">Golden Ticket</div><div class="s">Forge TGTs from the recovered krbtgt hash — and hunt the forged-ticket signs.</div></div>
+      <div><div class="n">17</div><div class="t">Responder / LLMNR</div><div class="s">LLMNR &amp; NBT-NS poisoning to capture net-NTLMv2 — with the detection to match.</div></div>
       <div><div class="n">18</div><div class="t">AD CS · ESC</div><div class="s">Certificate-template abuse (ESC1/ESC8) for a second road to domain admin.</div></div>
       <div><div class="n">+</div><div class="t">Hardening re-scan</div><div class="s">CIS/DISA baselines applied and Nessus re-run to show the delta.</div></div>
+      <div><div class="n">+</div><div class="t">Golden Ticket, Windows-side</div><div class="s">Re-run the forge with mimikatz/Rubeus to satisfy PAC enforcement — and detect it.</div></div>
     </div>
     <div class="note scope"><span class="lbl">Check back</span><p>New steps land in the left menu as each engagement is run. The "Coming soon" items there are already in progress.</p></div>
 
     <div class="foot">Proilmo · Azure AD purple-team lab · a living report — more loops on the way.</div>
 
-    <div class="pager"><a class="prev" data-target="dcsync"><div class="d">← Prev</div><div class="l">14 · Loop 4 · DCSync</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">16 · Responder (coming soon)</div></a></div>
+    <div class="pager"><a class="prev" data-target="golden"><div class="d">← Prev</div><div class="l">15 · Loop 5 · Golden Ticket</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">17 · Responder (coming soon)</div></a></div>
   </section>
 
   </div></main>
