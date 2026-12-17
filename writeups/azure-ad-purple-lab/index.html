@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Breaking &amp; Defending My Own Domain — An Azure AD Purple-Team Lab · Proilmo</title>
-<meta name="description" content="An end-to-end Active Directory lab built in Azure — from an empty resource group to a working Splunk SIEM — then attacked and defended as one purple-team loop: Kerberoasting, LSASS dumping and privilege escalation, each carried from exploitation through detection to remediation.">
+<meta name="description" content="An end-to-end Active Directory lab built in Azure — from an empty resource group to a working Splunk SIEM — then attacked and defended as one purple-team loop: Kerberoasting, LSASS dumping, privilege escalation and a DCSync driven from a local Kali box bridged into the VNet, each carried from exploitation through detection to remediation.">
 <meta name="theme-color" content="#0b0b0b">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b0b0b%27/%3E%3Crect x=%275%27 y=%275%27 width=%2710%27 height=%2710%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718%27 y=%2718%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%275%27 y=%2718%27 width=%2710%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718.8%27 y=%275.8%27 width=%278.4%27 height=%278.4%27 rx=%272.6%27 fill=%27none%27 stroke=%27%23d7ff1e%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
@@ -165,7 +165,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="head">
       <span class="kick">Purple-team lab</span>
       <h1>Breaking &amp; defending my own domain</h1>
-      <div class="prog"><span class="dot"></span> 13 steps live · more coming</div>
+      <div class="prog"><span class="dot"></span> 16 steps live · more coming</div>
     </div>
 
     <div class="grp">Phase 1 · Build the lab</div>
@@ -185,13 +185,20 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <a class="step" data-target="kerb"><span class="n">09</span><span class="t">Loop 1 · Kerberoasting</span></a>
     <a class="step" data-target="lsass"><span class="n">10</span><span class="t">Loop 2 · LSASS dumping</span></a>
     <a class="step" data-target="privesc"><span class="n">11</span><span class="t">Loop 3 · Privilege escalation</span></a>
-    <a class="step" data-target="takeaways"><span class="n">12</span><span class="t">Takeaways &amp; roadmap</span></a>
+
+    <div class="grp">Phase 4 · Breach from outside</div>
+    <a class="step" data-target="foothold"><span class="n">12</span><span class="t">The foothold · Kali in the VNet</span></a>
+    <a class="step" data-target="recon"><span class="n">13</span><span class="t">Recon &amp; BloodHound</span></a>
+    <a class="step" data-target="dcsync"><span class="n">14</span><span class="t">Loop 4 · DCSync</span></a>
+
+    <div class="grp">Wrap-up</div>
+    <a class="step" data-target="takeaways"><span class="n">15</span><span class="t">Takeaways &amp; roadmap</span></a>
 
     <div class="grp">Coming soon</div>
-    <span class="soon"><span class="n">13</span><span class="t">Loop 4 · DCSync from Kali</span><span class="b">WIP</span></span>
-    <span class="soon"><span class="n">14</span><span class="t">BloodHound attack paths</span><span class="b">WIP</span></span>
-    <span class="soon"><span class="n">15</span><span class="t">Responder &amp; CrackMapExec</span><span class="b">WIP</span></span>
-    <div class="note-soon"><b>This report is live &amp; growing</b>I publish each engagement as I run it. A local Kali box is being wired into the Azure network next — new loops land here as they happen.</div>
+    <span class="soon"><span class="n">16</span><span class="t">Responder · LLMNR poisoning</span><span class="b">WIP</span></span>
+    <span class="soon"><span class="n">17</span><span class="t">Golden Ticket persistence</span><span class="b">WIP</span></span>
+    <span class="soon"><span class="n">18</span><span class="t">AD CS (ESC) &amp; hardening re-scan</span><span class="b">WIP</span></span>
+    <div class="note-soon"><b>This report is live &amp; growing</b>A local Kali box is now wired into the Azure network and the external-attacker loops have begun. New techniques land here as I run them.</div>
   </aside>
 
   <!-- ============ MAIN ============ -->
@@ -210,7 +217,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="feat">
       <div><div class="n">4</div><div class="t">Private VMs</div><div class="s">DC, member server, Nessus, Splunk — none exposed to the internet.</div></div>
       <div><div class="n">0</div><div class="t">Public IPs on hosts</div><div class="s">All admin access via Azure Bastion over TLS. No RDP/SSH to the internet.</div></div>
-      <div><div class="n">3</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, privilege escalation — each fully closed.</div></div>
+      <div><div class="n">4</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, privilege escalation, DCSync — each fully closed.</div></div>
       <div><div class="n">2</div><div class="t">Telemetry pipelines</div><div class="s">Windows Event Log + Sysmon shipped into Splunk and alerting.</div></div>
     </div>
 
@@ -561,36 +568,158 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
       <div class="ok"><div class="h">● Blue — after</div><p>Audit policy forced on, event 4728 alerting in real time on every privileged-group addition.</p></div>
     </div>
 
-    <div class="pager"><a class="prev" data-target="lsass"><div class="d">← Prev</div><div class="l">10 · LSASS dumping</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">12 · Takeaways &amp; roadmap</div></a></div>
+    <div class="pager"><a class="prev" data-target="lsass"><div class="d">← Prev</div><div class="l">10 · LSASS dumping</div></a><a class="next" data-target="foothold"><div class="d">Next →</div><div class="l">12 · The foothold</div></a></div>
   </section>
 
-  <!-- 12 TAKEAWAYS -->
+  <!-- 12 FOOTHOLD -->
+  <section class="panel" id="foothold">
+    <div class="sec-n">Phase 4 · Breach from outside <span class="mi">— step 12</span></div>
+    <h2>The foothold · a Kali box inside the wire</h2>
+    <div class="chips"><span class="chip on">Assumed breach</span><span class="chip">Initial access</span><span class="chip">C2 channel — simulated</span></div>
+    <p class="lede">Everything so far was fought from inside the estate. Real intrusions don't begin there — they begin with a person, a pretext and a click. This phase models the morning after a successful phishing campaign: an attacker who has already turned one low-privilege user and now has a machine answering back from inside the corporate network.</p>
+
+    <div class="note scope"><span class="lbl">How to read this phase</span><p>No real person was phished. I modelled the <em>outcome</em> of a social-engineering campaign so the rest of the chain stays realistic: a helpdesk account (<code>bob.helpdesk</code>) stands in for the user who opened the attachment, and my local VMware Kali VM stands in for the implant that phishing would have dropped. The VPN below is simply the honest, lab-safe way to put that attacker machine on the wire.</p></div>
+
+    <h3>① The plan</h3>
+    <p>A real engagement does its homework before a single packet moves — who works here, what they run, who is most likely to click. The pretext almost writes itself for a help desk: a "password-reset" lure aimed at exactly the team whose job is resetting passwords. I took that reasoning to its conclusion and treated <code>bob.helpdesk</code> as already compromised — an ordinary user with no special rights, the most realistic starting point an attacker ever gets.</p>
+
+    <h3>② Build the channel — Kali onto the VNet</h3>
+    <p>Standing in for the implant's call-home, I bridged the Kali VM straight onto the Azure virtual network with a <strong>point-to-site VPN</strong>. The attacker's traffic now rides an encrypted tunnel into <code>10.0.1.0/24</code> — the same effect as a beacon routing through a foothold, but fully contained to my own lab.</p>
+    <div class="grid2">
+      <figure><img src="img/40-vpn-subnet.png" alt="GatewaySubnet creation" loading="lazy"><figcaption><b>FIG 12.1</b> A dedicated <code>GatewaySubnet</code> (<code>10.0.2.0/27</code>) for the VPN gateway. Subscription ID redacted.</figcaption></figure>
+      <figure><img src="img/41-vpn-pip.png" alt="VPN gateway public IP" loading="lazy"><figcaption><b>FIG 12.2</b> The gateway's static public IP — the one deliberate ingress point. Public IP &amp; subscription ID redacted.</figcaption></figure>
+    </div>
+    <div class="grid2">
+      <figure><img src="img/42-cert-gen.png" alt="Client certificate generation on Kali" loading="lazy"><figcaption><b>FIG 12.3</b> Certificate-based auth: a root CA and client certificate generated on Kali.</figcaption></figure>
+      <figure><img src="img/43-cert-upload.png" alt="Root certificate uploaded to the gateway" loading="lazy"><figcaption><b>FIG 12.4</b> The root's <em>public</em> certificate uploaded to the gateway — only holders of a child cert can dial in.</figcaption></figure>
+    </div>
+
+    <h3>③ Keep the breach contained — segment even the attacker's channel</h3>
+    <p>A foothold shouldn't mean free rein. I scoped the tunnel with an explicit NSG rule so the VPN client pool (<code>172.16.0.0/24</code>) can reach only the lab subnet (<code>10.0.1.64/26</code>) — nothing else in the VNet. From the blue side that is a gift: a single foreign subnet talking to the domain controller is trivial to spot and to cut.</p>
+    <figure><img src="img/44-nsg-rule.png" alt="NSG rule scoping the VPN tunnel" loading="lazy"><figcaption><b>FIG 12.5</b> <code>Allow-VPN-Lab</code> boxes the attacker's reach to one subnet. Subscription ID redacted.</figcaption></figure>
+
+    <h3>④ First contact</h3>
+    <p>Tunnel up: Kali pulls an address from the client pool and the domain controller answers on SMB for the first time. The attacker is on the inside.</p>
+    <figure><img src="img/45-tunnel-up.png" alt="VPN tunnel established, DC reachable over SMB" loading="lazy"><figcaption><b>FIG 12.6</b> <code>tun0</code> is up and <code>10.0.1.68</code> (the DC) responds — a live foothold inside the private subnet.</figcaption></figure>
+
+    <div class="note warn"><span class="lbl">Operator notes</span><p>Three things cost real time and are worth writing down: Azure's <code>root-cert create</code> wants a <em>file path</em>, not the certificate string; OpenVPN 2.6 on Kali hangs silently until you pass <code>--disable-dco</code>; and VMware's clipboard quietly corrupts long base64 pastes — move certificates as files, not copy-paste.</p></div>
+
+    <div class="pager"><a class="prev" data-target="privesc"><div class="d">← Prev</div><div class="l">11 · Privilege escalation</div></a><a class="next" data-target="recon"><div class="d">Next →</div><div class="l">13 · Recon &amp; BloodHound</div></a></div>
+  </section>
+
+  <!-- 13 RECON -->
+  <section class="panel" id="recon">
+    <div class="sec-n">Phase 4 · Breach from outside <span class="mi">— step 13</span></div>
+    <h2>Mapping the ground · recon &amp; BloodHound</h2>
+    <div class="chips"><span class="chip on">MITRE T1087 · T1069</span><span class="chip">Discovery</span><span class="chip">three blue-team wins</span></div>
+    <p class="lede">With a foothold, the attacker's first job is to understand the terrain without making noise. Three results here landed in the <em>defender's</em> favour — proof that the hardening from earlier loops actually held under live fire.</p>
+
+    <h3>① Knock anonymously — and get nothing</h3>
+    <p>Before spending a credential, the attacker tries the cheapest thing: an unauthenticated null session. A default domain hands over users, shares and the RID range for free. This one didn't — anonymous enumeration came back empty.</p>
+    <figure><img src="img/46-null-enum.png" alt="Null-session enumeration blocked" loading="lazy"><figcaption><b>FIG 13.1</b> Null-session enumeration is locked down — no users, no shares, no RID cycling. <span class="lime">Blue win.</span></figcaption></figure>
+
+    <h3>② Recon as the phished user</h3>
+    <p>Staying faithful to the scenario, I pulled <code>bob.helpdesk</code> down from the DC and ran discovery as that account — a user with no special rights, exactly what a phish actually buys you. Even low-privilege, authenticated SMB/LDAP gives up the full user list, the shares and the password policy: the attacker's map of the domain.</p>
+    <figure><img src="img/49-bob-enum.png" alt="Authenticated enumeration as bob.helpdesk" loading="lazy"><figcaption><b>FIG 13.2</b> Authenticated discovery as <code>bob.helpdesk</code>: every domain user, their last-set dates and the password policy. Account password redacted.</figcaption></figure>
+
+    <h3>③ Re-test an old fix — Kerberoasting, as the attacker now</h3>
+    <p>Loop 1 forced <code>svc-sql</code> to AES-only with a long random secret. Here's the real exam: a fresh Kerberoast from an outside attacker, months later. The KDC refuses to hand back a crackable RC4 ticket — the remediation holds under genuine adversary conditions, not just on the day it was written.</p>
+    <figure><img src="img/50-kerb-retest.png" alt="Kerberoast re-test fails from Kali" loading="lazy"><figcaption><b>FIG 13.3</b> Kerberoast and AS-REP roast from Kali both come back empty — the AES fix from Loop 1 still shuts the attack down. Account password redacted. <span class="lime">Blue win.</span></figcaption></figure>
+
+    <h3>④ Map the attack paths — BloodHound</h3>
+    <p>Lists don't show relationships; graphs do. I collected the domain with BloodHound as <code>bob.helpdesk</code> and asked the only question that matters from a foothold: <em>is there a path from here to Domain Admin?</em></p>
+    <div class="grid2">
+      <figure><img src="img/51-bh-collect.png" alt="BloodHound collection as bob.helpdesk" loading="lazy"><figcaption><b>FIG 13.4</b> Collecting the graph as the helpdesk user — 8 users, 53 groups, 2 computers.</figcaption></figure>
+      <figure><img src="img/52-bh-nopath.png" alt="No path from bob to Domain Admins" loading="lazy"><figcaption><b>FIG 13.5</b> Shortest path <code>bob.helpdesk → Domain Admins</code>: none. Clean ACLs, no delegation to abuse. <span class="lime">Blue win.</span></figcaption></figure>
+    </div>
+    <div class="grid2">
+      <figure><img src="img/53-bh-graph1.png" alt="BloodHound full object graph" loading="lazy"><figcaption><b>FIG 13.6</b> The full object graph — the terrain an attacker is really navigating.</figcaption></figure>
+      <figure><img src="img/54-bh-graph2.png" alt="BloodHound graph around privileged groups" loading="lazy"><figcaption><b>FIG 13.7</b> Ownership and membership edges around the privileged containers.</figcaption></figure>
+    </div>
+
+    <div class="note scope"><span class="lbl">Reference · the prize</span><p>For comparison — and to validate the lab end-to-end — the same tooling run with the <em>domain-admin</em> credential I hold as the lab owner returns <code>Pwn3d!</code> and read/write on every share. That is the destination the whole chain is working toward, not the starting point; the assumed-breach path above begins with nothing but <code>bob.helpdesk</code>.</p></div>
+    <div class="grid2">
+      <figure><img src="img/47-auth-enum.png" alt="Domain-admin access validation" loading="lazy"><figcaption><b>FIG 13.8</b> The domain-admin credential returns <code>Pwn3d!</code> against the DC. Password redacted.</figcaption></figure>
+      <figure><img src="img/48-shares.png" alt="Domain-admin share access" loading="lazy"><figcaption><b>FIG 13.9</b> Full read/write across <code>ADMIN$ / C$ / D$ / SYSVOL / NETLOGON</code>. Password redacted.</figcaption></figure>
+    </div>
+
+    <div class="pager"><a class="prev" data-target="foothold"><div class="d">← Prev</div><div class="l">12 · The foothold</div></a><a class="next" data-target="dcsync"><div class="d">Next →</div><div class="l">14 · Loop 4 · DCSync</div></a></div>
+  </section>
+
+  <!-- 14 DCSYNC -->
+  <section class="panel" id="dcsync">
+    <div class="sec-n">Phase 4 · Purple-team loop 4 <span class="mi">— step 14</span></div>
+    <h2>Loop 4 · DCSync — the keys to the kingdom</h2>
+    <div class="chips"><span class="chip on">MITRE T1003.006</span><span class="chip">Credential access</span><span class="chip">attack → detect → fix</span></div>
+    <p class="lede">DCSync abuses a feature, not a bug: it asks a domain controller to <em>replicate</em> an account's secrets, exactly as a second DC would. Point it at <code>krbtgt</code> and you walk away with the master key behind every Kerberos ticket in the domain — total, persistent compromise.</p>
+
+    <h3>① Plant — over-delegate the helpdesk user</h3>
+    <p>BloodHound said <code>bob.helpdesk</code> had no path up. So I made one — the quiet way a tired admin might. Two replication extended rights granted on the domain object (<code>Get-Changes</code> and <code>Get-Changes-All</code>) turn a nobody into an account that can siphon domain secrets, with no group membership to give it away.</p>
+    <figure><img src="img/55-dcsync-plant.png" alt="Granting replication rights to bob.helpdesk" loading="lazy"><figcaption><b>FIG 14.1</b> Planting the misconfiguration: the two DS-Replication rights added to <code>bob.helpdesk</code>'s ACL on the domain root.</figcaption></figure>
+
+    <h3>② Attack — replicate the secrets</h3>
+    <p>From Kali, <code>secretsdump.py</code> performs the replication over DRSUAPI and the DC hands over the hashes — including <code>krbtgt</code>. With that single hash an attacker can forge Golden Tickets indefinitely; this is as bad as domain compromise gets.</p>
+    <figure><img src="img/56-dcsync-dump.png" alt="secretsdump DCSync pulling the krbtgt hash" loading="lazy"><figcaption><b>FIG 14.2</b> DCSync from the foothold pulls the <code>krbtgt</code> hash and Kerberos keys. Credential, NT hash and all keys redacted.</figcaption></figure>
+
+    <h3>③ Detect — and run straight into a blind spot</h3>
+    <p>The whole point of the loop is to catch this. The first search returned <strong>zero events</strong> — the same class of gap as Loop 3. The <em>Directory Service Access</em> audit subcategory wasn't enabled, so the replication events (<code>4662</code>) were never written. An uncomfortable but honest result: the attack worked <em>and</em> it was invisible.</p>
+    <figure><img src="img/57-dcsync-gap.png" alt="Zero events — detection gap" loading="lazy"><figcaption><b>FIG 14.3</b> First pass: 0 events. The sensor was off, not the attack quiet.</figcaption></figure>
+
+    <h3>④ Fix the sensor, then catch it</h3>
+    <p>Enable the missing audit subcategory, re-run the attack, and the DC lights up — 20 replication events for a single DCSync. The tuned search keys on the two replication GUIDs and drops the legitimate DC machine accounts, leaving exactly the thing that should never happen: <code>bob.helpdesk</code> reaching for replication rights.</p>
+    <pre><code><span class="c">index=wineventlog EventCode=4662</span>
+   <span class="c">("1131f6aa-9c07-11d1-f79f-00c04fc2dcd2" OR "1131f6ad-9c07-11d1-f79f-00c04fc2dcd2")</span>
+   <span class="c">NOT Account_Name="*$"</span>
+| table _time, Account_Name, ComputerName, Object_Name</code></pre>
+    <div class="grid2">
+      <figure><img src="img/58-audit-fix.png" alt="Enabling Directory Service Access auditing" loading="lazy"><figcaption><b>FIG 14.4</b> <code>auditpol</code> turns on "Directory Service Access" (success + failure).</figcaption></figure>
+      <figure><img src="img/59-dcsync-detect.png" alt="Event 4662 now appears in Splunk" loading="lazy"><figcaption><b>FIG 14.5</b> Re-run: 20× event <code>4662</code> on the DC — the replication is now loud.</figcaption></figure>
+    </div>
+    <figure><img src="img/60-dcsync-table.png" alt="DCSync detection table in Splunk" loading="lazy"><figcaption><b>FIG 14.6</b> Named and shamed: <code>bob.helpdesk</code> touching the replication objects on <code>domaine-control</code> — the signature of DCSync.</figcaption></figure>
+
+    <h3>⑤ Remediate &amp; re-test</h3>
+    <p>Fix the root cause: strip the replication rights back off <code>bob.helpdesk</code>. Re-running the exact same attack now fails outright at the DC — the siphon is sealed, while the new alert stays armed for any future attempt.</p>
+    <div class="grid2">
+      <figure><img src="img/61-dcsync-remediate.png" alt="Removing replication rights from bob" loading="lazy"><figcaption><b>FIG 14.7</b> The over-delegation removed from <code>bob.helpdesk</code>'s ACL.</figcaption></figure>
+      <figure><img src="img/62-dcsync-fail.png" alt="DCSync now fails after remediation" loading="lazy"><figcaption><b>FIG 14.8</b> Same command, after the fix: replication is refused. Credential redacted. <span class="lime">Loop closed.</span></figcaption></figure>
+    </div>
+
+    <div class="verdict">
+      <div class="no"><div class="h">● Red — before</div><p>A single over-delegated helpdesk user could replicate the <code>krbtgt</code> hash and own the domain forever — completely unlogged.</p></div>
+      <div class="ok"><div class="h">● Blue — after</div><p>Directory-replication auditing enabled, event <code>4662</code> alerting on any non-DC principal, and the rogue rights removed and re-tested to failure.</p></div>
+    </div>
+
+    <div class="pager"><a class="prev" data-target="recon"><div class="d">← Prev</div><div class="l">13 · Recon &amp; BloodHound</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">15 · Takeaways &amp; roadmap</div></a></div>
+  </section>
+
+  <!-- 15 TAKEAWAYS -->
   <section class="panel" id="takeaways">
-    <div class="sec-n">Wrap-up <span class="mi">— step 12</span></div>
+    <div class="sec-n">Wrap-up <span class="mi">— step 15</span></div>
     <h2>Takeaways &amp; roadmap</h2>
-    <p class="lede">The lab closed three full purple-team loops against a self-built Azure AD environment — every attack carried from exploitation through detection to a verified fix.</p>
+    <p class="lede">The lab closed four full purple-team loops against a self-built Azure AD environment — including a live assumed-breach phase driven from a local Kali box — every attack carried from exploitation through detection to a verified fix.</p>
 
     <h3>What this proves</h3>
     <ul>
       <li><b>Secure cloud foundations.</b> Segmented VNet, private subnet with no default outbound, no public IPs, Bastion-only access, budget + Defender guardrails.</li>
       <li><b>Real detection engineering.</b> A working Splunk pipeline over Windows Event Log + Sysmon, with tuned searches saved as alerts for three distinct MITRE techniques.</li>
       <li><b>End-to-end purple teaming.</b> Not just "I ran an attack" — each one is detected, alerted, remediated and re-tested.</li>
+      <li><b>A real external attacker.</b> A local Kali box bridged onto the Azure VNet, driving assumed-breach recon, BloodHound and a full DCSync to <code>krbtgt</code> — then every one of those caught and shut down.</li>
       <li><b>Honest troubleshooting.</b> Credentialed-scan failures, forwarder service accounts, a silent audit-policy gap — found and fixed, not hidden.</li>
     </ul>
 
     <h3>Coming next</h3>
-    <p>This report is a living document. The next build connects a local Kali box into the Azure network to open up the attacker toolkit properly:</p>
+    <p>This report is a living document. With the attacker now inside the network, the next builds push into persistence and alternate paths to domain control — each with the detection to match:</p>
     <div class="feat">
-      <div><div class="n">13</div><div class="t">DCSync from Kali</div><div class="s">Replicate directory secrets with Impacket — and detect event 4662.</div></div>
-      <div><div class="n">14</div><div class="t">BloodHound</div><div class="s">Map and prune real attack paths across the domain.</div></div>
-      <div><div class="n">15</div><div class="t">Responder / CME</div><div class="s">LLMNR/NBT-NS poisoning and spraying — with the detections to match.</div></div>
-      <div><div class="n">+</div><div class="t">Hardening</div><div class="s">DISA/CIS baselines applied and re-scanned to show the delta.</div></div>
+      <div><div class="n">16</div><div class="t">Responder / LLMNR</div><div class="s">LLMNR &amp; NBT-NS poisoning to capture net-NTLMv2 — with the detection to match.</div></div>
+      <div><div class="n">17</div><div class="t">Golden Ticket</div><div class="s">Forge TGTs from the recovered krbtgt hash — and hunt the forged-ticket signs.</div></div>
+      <div><div class="n">18</div><div class="t">AD CS · ESC</div><div class="s">Certificate-template abuse (ESC1/ESC8) for a second road to domain admin.</div></div>
+      <div><div class="n">+</div><div class="t">Hardening re-scan</div><div class="s">CIS/DISA baselines applied and Nessus re-run to show the delta.</div></div>
     </div>
     <div class="note scope"><span class="lbl">Check back</span><p>New steps land in the left menu as each engagement is run. The "Coming soon" items there are already in progress.</p></div>
 
     <div class="foot">Proilmo · Azure AD purple-team lab · a living report — more loops on the way.</div>
 
-    <div class="pager"><a class="prev" data-target="privesc"><div class="d">← Prev</div><div class="l">11 · Privilege escalation</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">13 · DCSync (coming soon)</div></a></div>
+    <div class="pager"><a class="prev" data-target="dcsync"><div class="d">← Prev</div><div class="l">14 · Loop 4 · DCSync</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">16 · Responder (coming soon)</div></a></div>
   </section>
 
   </div></main>
