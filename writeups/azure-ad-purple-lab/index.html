@@ -165,7 +165,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="head">
       <span class="kick">Purple-team lab</span>
       <h1>Breaking &amp; defending my own domain</h1>
-      <div class="prog"><span class="dot"></span> 17 steps live · more coming</div>
+      <div class="prog"><span class="dot"></span> 18 steps live · more coming</div>
     </div>
 
     <div class="grp">Phase 1 · Build the lab</div>
@@ -191,12 +191,12 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <a class="step" data-target="recon"><span class="n">13</span><span class="t">Recon &amp; BloodHound</span></a>
     <a class="step" data-target="dcsync"><span class="n">14</span><span class="t">Loop 4 · DCSync</span></a>
     <a class="step" data-target="golden"><span class="n">15</span><span class="t">Loop 5 · Golden Ticket</span></a>
+    <a class="step" data-target="responder"><span class="n">16</span><span class="t">Loop 6 · LLMNR &amp; coercion</span></a>
 
     <div class="grp">Wrap-up</div>
-    <a class="step" data-target="takeaways"><span class="n">16</span><span class="t">Takeaways &amp; roadmap</span></a>
+    <a class="step" data-target="takeaways"><span class="n">17</span><span class="t">Takeaways &amp; roadmap</span></a>
 
     <div class="grp">Coming soon</div>
-    <span class="soon"><span class="n">17</span><span class="t">Responder · LLMNR poisoning</span><span class="b">WIP</span></span>
     <span class="soon"><span class="n">18</span><span class="t">AD CS (ESC) &amp; hardening re-scan</span><span class="b">WIP</span></span>
     <div class="note-soon"><b>This report is live &amp; growing</b>A local Kali box is now wired into the Azure network and the external-attacker loops have begun. New techniques land here as I run them.</div>
   </aside>
@@ -217,7 +217,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="feat">
       <div><div class="n">4</div><div class="t">Private VMs</div><div class="s">DC, member server, Nessus, Splunk — none exposed to the internet.</div></div>
       <div><div class="n">0</div><div class="t">Public IPs on hosts</div><div class="s">All admin access via Azure Bastion over TLS. No RDP/SSH to the internet.</div></div>
-      <div><div class="n">5</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, priv-esc, DCSync, Golden Ticket — each fully closed.</div></div>
+      <div><div class="n">6</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, priv-esc, DCSync, Golden Ticket, NTLM coercion — each fully closed.</div></div>
       <div><div class="n">2</div><div class="t">Telemetry pipelines</div><div class="s">Windows Event Log + Sysmon shipped into Splunk and alerting.</div></div>
     </div>
 
@@ -722,14 +722,70 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
 
     <div class="note warn"><span class="lbl">Honest scope</span><p>This isn't the tool failing — it's defence in depth working. Making the forged ticket succeed would take a Windows-side forge (mimikatz/Rubeus, which satisfy the PAC signature) against an older or deliberately weakened DC. That's a worthwhile future test, but the point of this loop is the opposite: against a current, already-remediated environment, the "unstoppable" attack had nowhere to land.</p></div>
 
-    <div class="pager"><a class="prev" data-target="dcsync"><div class="d">← Prev</div><div class="l">14 · Loop 4 · DCSync</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">16 · Takeaways &amp; roadmap</div></a></div>
+    <div class="pager"><a class="prev" data-target="dcsync"><div class="d">← Prev</div><div class="l">14 · Loop 4 · DCSync</div></a><a class="next" data-target="responder"><div class="d">Next →</div><div class="l">16 · Loop 6 · LLMNR &amp; coercion</div></a></div>
   </section>
 
-  <!-- 16 TAKEAWAYS -->
+  <!-- 16 LOOP 6 · LLMNR & COERCION -->
+  <section class="panel" id="responder">
+    <div class="sec-n">Phase 4 · Purple-team loop 6 <span class="mi">— step 16</span></div>
+    <h2>Loop 6 · Poisoning &amp; coercion — dead on broadcast, alive on unicast</h2>
+    <div class="chips"><span class="chip on">MITRE T1557.001</span><span class="chip on">MITRE T1187</span><span class="chip">credential captured</span><span class="chip">relay blocked</span></div>
+    <p class="lede">The classic Responder move — poison LLMNR / NBT-NS, catch a net-NTLMv2, relay it — is a staple of on-prem internal tests. In Azure it simply doesn't fire: the virtual network carries no broadcast or multicast, so there is nothing to poison. So I pivoted to the attack that <em>does</em> translate to the cloud — unicast authentication coercion — forced the domain controller to hand over its own credential, and then watched four separate controls refuse to let me spend it.</p>
+
+    <h3>① The surface is real — but the broadcast never arrives</h3>
+    <p>On the DC the name-resolution fallbacks are both enabled exactly as on-prem: <code>EnableMulticast</code> is unset (LLMNR on) and <code>TcpipNetbiosOptions = 0</code> (NBT-NS on). A textbook poisoning target.</p>
+    <figure><img src="img/66-llmnr-surface.png" alt="DC shows LLMNR and NBT-NS enabled" loading="lazy"><figcaption><b>FIG 16.1</b> The DC has LLMNR and NBT-NS enabled — the host-level attack surface a classic Responder run depends on.</figcaption></figure>
+    <p>So I armed Responder on an on-segment host and waited. In analyze mode — passive, watching the wire before poisoning anything — it saw <strong>nothing</strong>: no LLMNR, no NBT-NS, no MDNS. Azure's software-defined network doesn't forward link-local broadcast or multicast between VMs, so the queries Responder lives on never reach it. The technique is moot on IaaS, regardless of host config.</p>
+    <figure><img src="img/67-poison-silent.png" alt="Responder in analyze mode sees no broadcast traffic" loading="lazy"><figcaption><b>FIG 16.2</b> Responder, on-segment and listening, reports it is in analyze mode and sees no name-resolution traffic to poison — Azure carries no broadcast/multicast between hosts.</figcaption></figure>
+    <div class="note scope"><span class="lbl">A cloud finding, not a failure</span><p>This isn't a control I built — it's the Azure fabric. Knowing which on-prem techniques survive the move to cloud IaaS is itself the lesson: LLMNR/NBT-NS poisoning is dead here, so a cloud attacker reaches for <em>unicast</em> coercion instead.</p></div>
+
+    <h3>② The pivot that works — coerce the DC over unicast</h3>
+    <p>Coercion needs no broadcast. From the <code>bob.helpdesk</code> foothold I pointed NetExec's <code>coerce_plus</code> at the DC with a listener on the Kali box. Every primitive it tries — DFSCoerce, PetitPotam (MS-EFSRPC), the PrinterBug (MS-RPRN) — comes back <strong>Exploit Success</strong>. Each one is a way to make the domain controller authenticate, over plain unicast SMB, to an address I control.</p>
+    <figure><img src="img/68-coerce-vectors.png" alt="coerce_plus reports every coercion vector as Exploit Success" loading="lazy"><figcaption><b>FIG 16.3</b> <code>coerce_plus</code> against the DC: DFSCoerce, PetitPotam and PrinterBug all fire — multiple unicast paths to force machine-account authentication. Note <code>signing:True</code> (it matters in ③). Foothold password redacted.</figcaption></figure>
+    <p>The payoff is immediate. The instant the DC is coerced — or even when an admin on the DC merely references a path on my host — its live net-NTLMv2 lands in Responder. Below, a single <code>dir \\&lt;kali&gt;\test</code> from the DC walks the renamed built-in Administrator's credential straight to me.</p>
+    <div class="grid2">
+      <figure><img src="img/69-dc-callback.png" alt="DC reaches out over SMB to the attacker host" loading="lazy"><figcaption><b>FIG 16.4a</b> The DC reaches out over SMB to the Kali listener — exactly what every coercion primitive triggers automatically.</figcaption></figure>
+      <figure><img src="img/70-hash-captured.png" alt="Responder captures the net-NTLMv2 of a domain account" loading="lazy"><figcaption><b>FIG 16.4b</b> …and the credential lands: a live net-NTLMv2 captured in Responder. Hash redacted.</figcaption></figure>
+    </div>
+
+    <h3>③ The wall — a captured DC credential with nowhere to spend it</h3>
+    <p>Capturing the hash is only half an attack; it's worthless unless it can be <em>relayed</em> to a service that will act on it. I tried every path, and each was already closed:</p>
+    <ul>
+      <li><b>Relay → SMB.</b> Blocked — SMB signing is enforced (the <code>signing:True</code> from FIG 16.3). The relayed session can't be tampered with, so it's refused.</li>
+      <li><b>Relay → LDAPS (636).</b> Fails at the TLS layer — with no PKI / AD CS in the domain the DC has no server certificate, so the connection resets before a bind.</li>
+      <li><b>Relay → LDAP (389).</b> Refused with <code>The client requested signing. Relaying to LDAP will not work!</code> — LDAP signing again kills it.</li>
+      <li><b>Relay → AD CS (ESC8).</b> Not applicable — AD CS isn't deployed, so there's no web-enrollment endpoint to relay to.</li>
+    </ul>
+    <figure><img src="img/71-relay-refused.png" alt="ntlmrelayx refuses the relay, DOMAINE-CONTROL$ FAILED" loading="lazy"><figcaption><b>FIG 16.5</b> The coerced <code>DOMAINE-CONTROL$</code> credential relayed to LDAP — and refused: the client requested signing, so the authentication <code>FAILED</code>. The one genuine capture of the loop had nowhere to go.</figcaption></figure>
+
+    <h3>④ Detect — and the gap the coercion exposed</h3>
+    <p>Then the blue-team question: did any of this surface in Splunk? I hunted for the coercion's auth footprint — <code>bob.helpdesk</code> and the DC machine account authenticating across the VPN subnet — and came up empty, even over 24 hours. The unicast coercion forced out the DC's credential while leaving <strong>no actionable logon trail</strong> in the current telemetry. That silence is the finding.</p>
+    <figure><img src="img/72-detect-gap.png" alt="Splunk returns no results for the coercion auth" loading="lazy"><figcaption><b>FIG 16.6</b> The visibility gap: the coercion's authentication produced no matching <code>4624</code> in the current logging — a real detection blind spot to close.</figcaption></figure>
+
+    <h3>⑤ Remediate — close the relay <em>and</em> the blind spot</h3>
+    <p>The attack's payoff was already prevented; this loop hardens the two edges that were thin — the coercion trigger and its telemetry:</p>
+    <ul>
+      <li><b>Keep the relay dead.</b> SMB signing, LDAP signing and the absence of AD CS already block every relay path — the controls that made this capture inert. Keep them enforced; if AD CS is ever added, enforce EPA / HTTPS-only enrollment so ESC8 never opens.</li>
+      <li><b>Cut the coercion vectors.</b> Disable the Print Spooler on domain controllers (kills the PrinterBug) and apply RPC filters that block MS-EFSRPC / MS-RPRN from untrusted sources.</li>
+      <li><b>Starve the callback.</b> An NSG egress rule so a domain controller can never initiate SMB to the VPN client pool — a DC should never phone a remote-access client.</li>
+      <li><b>Close the blind spot.</b> Enable <em>Detailed File Share</em> auditing (Event <code>5145</code>) to catch the <code>efsrpc</code> / <code>lsarpc</code> pipe binds the coercion rides on, and alert on any DC-initiated outbound SMB (Sysmon EID 3) to a non-infrastructure host.</li>
+    </ul>
+
+    <div class="verdict">
+      <div class="no"><div class="h">● Red — the whisper gets through</div><p>Coercion needs no broadcast: one authenticated RPC call forces the DC to hand its own net-NTLMv2 to an attacker-controlled host — no user interaction, no malware, straight from a low-priv foothold.</p></div>
+      <div class="ok"><div class="h">● Blue — nowhere to land</div><p>The broadcast attack never fired (Azure carries no LLMNR/NBT-NS), and the captured DC credential was inert — SMB signing, LDAP signing and no AD CS blocked every relay. The only weakness was telemetry, now closed with pipe-access auditing and a DC-egress alert.</p></div>
+    </div>
+
+    <div class="note warn"><span class="lbl">Honest scope</span><p>The capture was a genuine success — the DC's credential really did land in Responder. What makes this a blue win is that the <em>relay</em>, the step that turns a captured hash into action, was dead on arrival, and the one missing piece — a detection — is now in place. Making the relay succeed would need a signing gap or an AD CS endpoint to abuse; this environment offered neither.</p></div>
+
+    <div class="pager"><a class="prev" data-target="golden"><div class="d">← Prev</div><div class="l">15 · Loop 5 · Golden Ticket</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">17 · Takeaways &amp; roadmap</div></a></div>
+  </section>
+
+  <!-- 17 TAKEAWAYS -->
   <section class="panel" id="takeaways">
-    <div class="sec-n">Wrap-up <span class="mi">— step 16</span></div>
+    <div class="sec-n">Wrap-up <span class="mi">— step 17</span></div>
     <h2>Takeaways &amp; roadmap</h2>
-    <p class="lede">The lab closed five full purple-team loops against a self-built Azure AD environment — including a live assumed-breach phase driven from a local Kali box, and a Golden Ticket that three independent controls stopped cold — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
+    <p class="lede">The lab closed six full purple-team loops against a self-built Azure AD environment — including a live assumed-breach phase driven from a local Kali box, a Golden Ticket that three independent controls stopped cold, and an NTLM coercion that captured the DC's own credential only to find every relay path bolted — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
 
     <h3>What this proves</h3>
     <ul>
@@ -737,14 +793,14 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
       <li><b>Real detection engineering.</b> A working Splunk pipeline over Windows Event Log + Sysmon, with tuned searches saved as alerts for three distinct MITRE techniques.</li>
       <li><b>End-to-end purple teaming.</b> Not just "I ran an attack" — each one is detected, alerted, remediated and re-tested.</li>
       <li><b>A real external attacker.</b> A local Kali box bridged onto the Azure VNet, driving assumed-breach recon, BloodHound and a full DCSync to <code>krbtgt</code> — then every one of those caught and shut down. A Golden Ticket forged from that hash was refused by the patched DC and already defeated by the earlier fixes.</li>
-      <li><b>Defence in depth, demonstrated.</b> The Golden Ticket loop proves it's not one control that saves you — a patched KDC, removed replication rights and krbtgt rotation each independently stopped the same attack.</li>
+      <li><b>Defence in depth, demonstrated.</b> The Golden Ticket loop proves it's not one control that saves you — a patched KDC, removed replication rights and krbtgt rotation each independently stopped the same attack. The coercion loop made the same point from the other side: the DC's credential was captured, but SMB signing, LDAP signing and no AD CS left it with nowhere to relay.</li>
+      <li><b>Cloud vs on-prem, mapped.</b> LLMNR / NBT-NS poisoning simply doesn't work in Azure — the VNet carries no broadcast or multicast — so the attack pivoted to unicast coercion (PetitPotam / DFSCoerce / PrinterBug), which does translate. Knowing which classic internal-network techniques survive the move to cloud IaaS is itself a finding.</li>
       <li><b>Honest troubleshooting.</b> Credentialed-scan failures, forwarder service accounts, a silent audit-policy gap — found and fixed, not hidden.</li>
     </ul>
 
     <h3>Coming next</h3>
     <p>This report is a living document. With the attacker now inside the network, the next builds push into persistence and alternate paths to domain control — each with the detection to match:</p>
     <div class="feat">
-      <div><div class="n">17</div><div class="t">Responder / LLMNR</div><div class="s">LLMNR &amp; NBT-NS poisoning to capture net-NTLMv2 — with the detection to match.</div></div>
       <div><div class="n">18</div><div class="t">AD CS · ESC</div><div class="s">Certificate-template abuse (ESC1/ESC8) for a second road to domain admin.</div></div>
       <div><div class="n">+</div><div class="t">Hardening re-scan</div><div class="s">CIS/DISA baselines applied and Nessus re-run to show the delta.</div></div>
       <div><div class="n">+</div><div class="t">Golden Ticket, Windows-side</div><div class="s">Re-run the forge with mimikatz/Rubeus to satisfy PAC enforcement — and detect it.</div></div>
@@ -753,7 +809,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
 
     <div class="foot">Proilmo · Azure AD purple-team lab · a living report — more loops on the way.</div>
 
-    <div class="pager"><a class="prev" data-target="golden"><div class="d">← Prev</div><div class="l">15 · Loop 5 · Golden Ticket</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">17 · Responder (coming soon)</div></a></div>
+    <div class="pager"><a class="prev" data-target="responder"><div class="d">← Prev</div><div class="l">16 · Loop 6 · LLMNR &amp; coercion</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">18 · AD CS · ESC (coming soon)</div></a></div>
   </section>
 
   </div></main>
