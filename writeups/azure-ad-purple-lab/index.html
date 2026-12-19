@@ -423,14 +423,14 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <figure><img src="img/netscan-creds.png" alt="Windows credentials in scan policy" loading="lazy"><figcaption><b>FIG 06.9</b> Windows credentials loaded into the scan policy (secure defaults: no cleartext, NTLMv1 disabled). Password is UI-masked.</figcaption></figure>
 
     <h3>Troubleshooting &amp; the successful DC scan</h3>
-    <p>The first credentialed attempts failed on OS-patch-assessment / SMB login — classic Nessus plugin #21745 territory. After fixing the credential and policy settings, the credentialed DC scan finally passed authentication and returned real depth: <strong>8 high-severity</strong> findings plus hundreds of informational items. Run across the whole subnet, that authenticated pass is the baseline tabulated below.</p>
+    <p>The first credentialed attempts failed on OS-patch-assessment / SMB login — classic Nessus plugin #21745 territory. After fixing the credential and policy settings, the credentialed DC scan finally passed authentication and returned real depth: <strong>8 high-severity</strong> findings plus hundreds of informational items. A broader credentialed pass across the whole subnet — the <code>network scan 101</code> run — then produced the estate-wide baseline tabulated below (a separate, wider scan, which is why its per-host informational counts differ from the single-host verification above).</p>
     <div class="grid2">
       <figure><img src="img/dc-scan-troubleshoot.png" alt="DC scan troubleshooting" loading="lazy"><figcaption><b>FIG 06.10</b> Working through the credentialed-scan failures.</figcaption></figure>
-      <figure><img src="img/dc-scan-done.png" alt="DC scan success" loading="lazy"><figcaption><b>FIG 06.11</b> Authenticated DC scan — Auth Pass, 8 high + 264 info.</figcaption></figure>
+      <figure><img src="img/dc-scan-done.png" alt="DC scan success" loading="lazy"><figcaption><b>FIG 06.11</b> The single-host credentialed DC run (<code>dc scan try4</code>) — Auth Pass, 8 high + 264 info.</figcaption></figure>
     </div>
 
     <h3>The baseline, by host</h3>
-    <p>The credentialed run swept the whole <code>10.0.1.64/26</code> estate, not just the DC. Four hosts carried real weight; every other live address returned informational plugins only. This is the defender's "before" picture in a single view.</p>
+    <p>The credentialed <code>network scan 101</code> run swept the whole <code>10.0.1.64/26</code> estate, not just the DC. Four hosts carried real weight; every other live address returned informational plugins only. This is the defender's "before" picture in a single view.</p>
     <div class="tbl-wrap">
       <table class="tbl">
         <thead><tr><th>Host</th><th>Role</th><th class="num">Crit</th><th class="num">High</th><th class="num">Med</th><th class="num">Info</th></tr></thead>
@@ -454,7 +454,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
           <tr><td>Defender EoP — ShieldBreak / RoguePlanet <span class="mute">(CVE-2026-69414 / -50656)</span></td><td>DC · member</td><td><span class="sev high">High</span></td><td>Local privilege escalation through the security agent — the same theme as the LSASS and priv-esc loops.</td></tr>
           <tr><td>Unpatched kernel + webkit2gtk3 <span class="mute">(RHSA-2026:102841)</span></td><td><code>nessus</code></td><td><span class="sev crit">Critical</span></td><td>CVSS 10.0. The scanner itself was the most-exposed host in the lab — security tooling needs patching too.</td></tr>
           <tr><td>WinVerifyTrust signature validation <span class="mute">(CVE-2013-3900)</span></td><td>DC · member</td><td><span class="sev high">High</span></td><td>Lets unsigned code masquerade as signed — a long-tail integrity gap that survives for years when left unhardened.</td></tr>
-          <tr><td>SWEET32 · TLS 1.0 / 1.1 <span class="mute">(42873 / 104743)</span></td><td>.71</td><td><span class="sev high">High</span></td><td>Legacy transport crypto still negotiable — the quiet downgrade surface a baseline exists to catch.</td></tr>
+          <tr><td>SWEET32 · TLS 1.0 / 1.1 <span class="mute">(42873 / 104743)</span></td><td>.71 <span class="mute">· Linux web host</span></td><td><span class="sev high">High</span></td><td>Legacy transport crypto still negotiable on a Linux host exposing HTTPS + SSH — the quiet downgrade surface a baseline exists to catch, and a reminder to inventory every live address, not just the four planned VMs.</td></tr>
         </tbody>
       </table>
     </div>
