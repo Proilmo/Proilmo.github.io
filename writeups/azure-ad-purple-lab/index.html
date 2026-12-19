@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Breaking &amp; Defending My Own Domain — An Azure AD Purple-Team Lab · Proilmo</title>
+<title>Breaking &amp; Defending My Own Domain — An Active Directory Purple-Team Lab on Azure · Proilmo</title>
 <meta name="description" content="An end-to-end Active Directory lab built in Azure — from an empty resource group to a working Splunk SIEM — then attacked and defended as one purple-team loop: Kerberoasting, LSASS dumping, privilege escalation and a DCSync driven from a local Kali box bridged into the VNet, each carried from exploitation through detection to remediation.">
 <meta name="theme-color" content="#0b0b0b">
 <meta name="robots" content="index,follow">
@@ -224,6 +224,8 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="kv"><span>Platform&nbsp; <b>Microsoft Azure</b></span><span>Domain&nbsp; <b>proilmo.ai</b></span><span>Region&nbsp; <b>East US</b></span><span>Hosts&nbsp; <b>4 VMs, all private</b></span></div>
 
     <p>The goal was not just to "stand up a lab," but to work both sides of the keyboard against the <em>same</em> environment: play the attacker, generate a real, noisy footprint, then switch to the defender and prove I can see it, alert on it, and shut it down. That full circle — <strong>attack → detect → alert → remediate → re-test</strong> — is the whole point of the project.</p>
+
+    <div class="note scope"><span class="lbl">Scope — read this first</span><p>This lab targets <strong>on-premises Active Directory Domain Services running on Azure IaaS</strong> — domain controllers, Kerberos, NTLM and AD CS — <em>not</em> Entra ID, Azure's cloud identity plane. The distinction is deliberate: every technique here attacks the classic AD trust model, hosted in the cloud rather than a server closet. An <strong>Entra ID / hybrid-identity</strong> chapter (Entra Connect sync-account abuse, PRT theft, Conditional Access gaps) is the planned next arc — flagged up front so the scope is never oversold.</p></div>
 
     <h3>What's inside</h3>
     <div class="feat">
@@ -911,7 +913,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
   <section class="panel" id="takeaways">
     <div class="sec-n">Wrap-up <span class="mi">— step 19</span></div>
     <h2>Takeaways &amp; roadmap</h2>
-    <p class="lede">The lab closed seven full purple-team loops against a self-built Azure AD environment — including a live assumed-breach phase driven from a local Kali box, a Golden Ticket that three independent controls stopped cold, an NTLM coercion that captured the DC's own credential only to find every relay path bolted, and an AD CS campaign that reached Domain Admin two independent ways — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
+    <p class="lede">The lab closed seven full purple-team loops against a self-built Active Directory environment on Azure — including a live assumed-breach phase driven from a local Kali box, a Golden Ticket that three independent controls stopped cold, an NTLM coercion that captured the DC's own credential only to find every relay path bolted, and an AD CS campaign that reached Domain Admin two independent ways — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
 
     <h3>What this proves</h3>
     <ul>
@@ -935,7 +937,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     </div>
     <div class="note scope"><span class="lbl">Check back</span><p>New steps land in the left menu as each engagement is run. The "Coming soon" items there are already in progress.</p></div>
 
-    <div class="foot">Proilmo · Azure AD purple-team lab · a living report — more loops on the way.</div>
+    <div class="foot">Proilmo · Active Directory purple-team lab on Azure · a living report — more loops on the way.</div>
 
     <div class="pager"><a class="prev" data-target="pkinit-detect"><div class="d">← Prev</div><div class="l">18 · Detection hardening · cert logons</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">+ · Hardening re-scan (coming soon)</div></a></div>
   </section>
