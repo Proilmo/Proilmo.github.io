@@ -1,0 +1,40 @@
+{
+  "name": "proilmo — AD Purple-Team Lab on Azure",
+  "versions": { "attack": "16", "navigator": "5.1.0", "layer": "4.5" },
+  "domain": "enterprise-attack",
+  "description": "Techniques exercised and closed in a self-built Active Directory purple-team lab on Azure IaaS (on-prem AD DS, not Entra ID). Each attack was carried from exploitation through detection (or deliberate prevention) to a verified, re-tested fix. https://proilmo.github.io/writeups/azure-ad-purple-lab/",
+  "filters": { "platforms": ["Windows", "Azure AD", "Network"] },
+  "sorting": 0,
+  "layout": { "layout": "side", "aggregateFunction": "average", "showID": true, "showName": true },
+  "hideDisabled": false,
+  "techniques": [
+    { "techniqueID": "T1087", "tactic": "discovery", "enabled": true, "color": "#6cbf3f", "comment": "Account Discovery — BloodHound-driven assumed-breach recon from the Kali foothold. Detected (one of three blue-team wins in the recon loop)." },
+    { "techniqueID": "T1069", "tactic": "discovery", "enabled": true, "color": "#6cbf3f", "comment": "Permission Groups Discovery — enumerated alongside account discovery during recon. Detected." },
+    { "techniqueID": "T1558.003", "tactic": "credential-access", "enabled": true, "color": "#6cbf3f", "comment": "Kerberoasting (Loop 1) — attack -> detect -> alert -> fix; re-tested later from Kali and the fix held." },
+    { "techniqueID": "T1003.001", "tactic": "credential-access", "enabled": true, "color": "#6cbf3f", "comment": "OS Credential Dumping: LSASS Memory (Loop 2) — detected and remediated." },
+    { "techniqueID": "T1003.006", "tactic": "credential-access", "enabled": true, "color": "#6cbf3f", "comment": "DCSync (Loop 4) — initial detection returned zero events; closed by enabling Directory Service Access (4662) auditing, then krbtgt rotated." },
+    { "techniqueID": "T1187", "tactic": "credential-access", "enabled": true, "color": "#6cbf3f", "comment": "Forced Authentication / coercion (Loop 6) — PetitPotam / DFSCoerce / PrinterBug captured the DC's own credential, but SMB signing, LDAP signing and no AD CS left every relay path blocked." },
+    { "techniqueID": "T1649", "tactic": "credential-access", "enabled": true, "color": "#6cbf3f", "comment": "Steal or Forge Authentication Certificates — AD CS ESC1 and ESC8 (Loop 7) reached Domain Admin two ways. CA issuance log caught both; template unpublished, web enrollment removed, PKINIT logon (4768 pre-auth 16) now alertable." },
+    { "techniqueID": "T1558.001", "tactic": "credential-access", "enabled": true, "color": "#4a90d9", "comment": "Golden Ticket (Loop 5) — prevented by design: a patched KDC, removed replication rights, and krbtgt rotation each independently refuse the forged ticket. No detection needed because the attack cannot succeed." },
+    { "techniqueID": "T1557.001", "tactic": "credential-access", "enabled": true, "color": "#9e9e9e", "comment": "LLMNR / NBT-NS Poisoning — not applicable in Azure: the VNet carries no broadcast or multicast, so the attack cannot run. It pivoted to unicast coercion (T1187)." },
+    { "techniqueID": "T1098", "tactic": "persistence", "enabled": true, "color": "#6cbf3f", "comment": "Account Manipulation / privileged-group abuse (Loop 3) — 'Member Added to Privileged Group' saved as a Splunk alert." }
+  ],
+  "gradient": {
+    "colors": ["#ff6666ff", "#ffe766ff", "#8ec843ff"],
+    "minValue": 0,
+    "maxValue": 100
+  },
+  "legendItems": [
+    { "label": "Exercised -> detected & remediated", "color": "#6cbf3f" },
+    { "label": "Prevented by design (no detection needed)", "color": "#4a90d9" },
+    { "label": "Not applicable in Azure (no broadcast/multicast)", "color": "#9e9e9e" }
+  ],
+  "metadata": [
+    { "name": "Platform", "value": "On-prem AD DS on Azure IaaS (not Entra ID)" },
+    { "name": "Loops closed", "value": "7, each attack->detect->alert->remediate->re-test" }
+  ],
+  "showTacticRowBackground": true,
+  "tacticRowBackground": "#205b8f",
+  "selectTechniquesAcrossTactics": true,
+  "selectSubtechniquesWithParent": false
+}

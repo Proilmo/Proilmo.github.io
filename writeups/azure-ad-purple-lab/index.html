@@ -104,6 +104,18 @@ pre .c{color:var(--mute)}
 .c-crit{color:#ff5a4d}.c-high{color:#ff9d42}
 .sev{display:inline-block;min-width:60px;text-align:center;font:600 9.5px var(--mono);text-transform:uppercase;letter-spacing:.05em;padding:3px 7px;border-radius:3px;color:#0b0b0b}
 .sev.crit{background:#ff5a4d}.sev.high{background:#ff9d42}.sev.med{background:#ffd23e}
+.attck{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 18px}
+.attck .col h4{font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--lime);margin:0 0 9px;padding-bottom:7px;border-bottom:1px solid var(--line2)}
+.attck .cell{border:1px solid var(--line2);border-left-width:3px;border-radius:2px;padding:9px 11px;margin:0 0 8px}
+.attck .cell .id{font:600 11px var(--mono);color:var(--ink);letter-spacing:.02em}
+.attck .cell .nm{font:500 11px/1.4 var(--mono);color:var(--mute);margin-top:2px}
+.attck .s-closed{border-left-color:#6cbf3f;background:rgba(108,191,63,.10)}
+.attck .s-prev{border-left-color:#4a90d9;background:rgba(74,144,217,.10)}
+.attck .s-na{border-left-color:#7a7a74;background:rgba(255,255,255,.03)}
+.attck-legend{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 24px;font:500 11px var(--mono);color:var(--mute)}
+.attck-legend span{display:inline-flex;align-items:center;gap:7px}
+.attck-legend i{width:11px;height:11px;border-radius:2px;display:inline-block;flex:0 0 auto}
+@media(max-width:720px){.attck{grid-template-columns:1fr}}
 .tldr>*:nth-last-child(1),.tldr>*:nth-last-child(2){border-bottom:0}
 figure{margin:24px 0;border:1px solid var(--line2);background:#0e0e0e;border-radius:2px;overflow:hidden}
 figure img{width:100%}
@@ -914,6 +926,35 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="sec-n">Wrap-up <span class="mi">— step 19</span></div>
     <h2>Takeaways &amp; roadmap</h2>
     <p class="lede">The lab closed seven full purple-team loops against a self-built Active Directory environment on Azure — including a live assumed-breach phase driven from a local Kali box, a Golden Ticket that three independent controls stopped cold, an NTLM coercion that captured the DC's own credential only to find every relay path bolted, and an AD CS campaign that reached Domain Admin two independent ways — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
+
+    <h3>ATT&amp;CK coverage at a glance</h3>
+    <p>Every technique exercised in the lab, mapped to its MITRE ATT&amp;CK tactic and coloured by how it was closed. Credential Access dominates — which is exactly where Active Directory attacks concentrate. The same data ships as an importable <a href="attack-navigator-layer.json" download>ATT&amp;CK Navigator layer</a>.</p>
+    <div class="attck">
+      <div class="col">
+        <h4>Discovery</h4>
+        <div class="cell s-closed"><div class="id">T1087</div><div class="nm">Account Discovery · recon</div></div>
+        <div class="cell s-closed"><div class="id">T1069</div><div class="nm">Permission Groups Discovery · recon</div></div>
+      </div>
+      <div class="col">
+        <h4>Credential Access</h4>
+        <div class="cell s-closed"><div class="id">T1558.003</div><div class="nm">Kerberoasting · Loop 1</div></div>
+        <div class="cell s-closed"><div class="id">T1003.001</div><div class="nm">LSASS Memory · Loop 2</div></div>
+        <div class="cell s-closed"><div class="id">T1003.006</div><div class="nm">DCSync · Loop 4</div></div>
+        <div class="cell s-closed"><div class="id">T1187</div><div class="nm">Forced Authentication · Loop 6</div></div>
+        <div class="cell s-closed"><div class="id">T1649</div><div class="nm">Steal / Forge Certificates · Loop 7</div></div>
+        <div class="cell s-prev"><div class="id">T1558.001</div><div class="nm">Golden Ticket · Loop 5</div></div>
+        <div class="cell s-na"><div class="id">T1557.001</div><div class="nm">LLMNR / NBT-NS · N/A in Azure</div></div>
+      </div>
+      <div class="col">
+        <h4>Persistence / Priv-Esc</h4>
+        <div class="cell s-closed"><div class="id">T1098</div><div class="nm">Account Manipulation · Loop 3</div></div>
+      </div>
+    </div>
+    <div class="attck-legend">
+      <span><i style="background:#6cbf3f"></i> Exercised → detected &amp; remediated</span>
+      <span><i style="background:#4a90d9"></i> Prevented by design</span>
+      <span><i style="background:#7a7a74"></i> Not applicable in Azure</span>
+    </div>
 
     <h3>What this proves</h3>
     <ul>
