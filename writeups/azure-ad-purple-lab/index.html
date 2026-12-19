@@ -165,7 +165,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="head">
       <span class="kick">Purple-team lab</span>
       <h1>Breaking &amp; defending my own domain</h1>
-      <div class="prog"><span class="dot"></span> 18 steps live · more coming</div>
+      <div class="prog"><span class="dot"></span> 19 steps live · more coming</div>
     </div>
 
     <div class="grp">Phase 1 · Build the lab</div>
@@ -192,12 +192,13 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <a class="step" data-target="dcsync"><span class="n">14</span><span class="t">Loop 4 · DCSync</span></a>
     <a class="step" data-target="golden"><span class="n">15</span><span class="t">Loop 5 · Golden Ticket</span></a>
     <a class="step" data-target="responder"><span class="n">16</span><span class="t">Loop 6 · LLMNR &amp; coercion</span></a>
+    <a class="step" data-target="adcs"><span class="n">17</span><span class="t">Loop 7 · AD CS (ESC1 &amp; ESC8)</span></a>
 
     <div class="grp">Wrap-up</div>
-    <a class="step" data-target="takeaways"><span class="n">17</span><span class="t">Takeaways &amp; roadmap</span></a>
+    <a class="step" data-target="takeaways"><span class="n">18</span><span class="t">Takeaways &amp; roadmap</span></a>
 
     <div class="grp">Coming soon</div>
-    <span class="soon"><span class="n">18</span><span class="t">AD CS (ESC) &amp; hardening re-scan</span><span class="b">WIP</span></span>
+    <span class="soon"><span class="n">+</span><span class="t">Hardening re-scan &amp; CIS baselines</span><span class="b">WIP</span></span>
     <div class="note-soon"><b>This report is live &amp; growing</b>A local Kali box is now wired into the Azure network and the external-attacker loops have begun. New techniques land here as I run them.</div>
   </aside>
 
@@ -217,7 +218,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="feat">
       <div><div class="n">4</div><div class="t">Private VMs</div><div class="s">DC, member server, Nessus, Splunk — none exposed to the internet.</div></div>
       <div><div class="n">0</div><div class="t">Public IPs on hosts</div><div class="s">All admin access via Azure Bastion over TLS. No RDP/SSH to the internet.</div></div>
-      <div><div class="n">6</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, priv-esc, DCSync, Golden Ticket, NTLM coercion — each fully closed.</div></div>
+      <div><div class="n">7</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, priv-esc, DCSync, Golden Ticket, NTLM coercion, AD CS (ESC1/ESC8) — each fully closed.</div></div>
       <div><div class="n">2</div><div class="t">Telemetry pipelines</div><div class="s">Windows Event Log + Sysmon shipped into Splunk and alerting.</div></div>
     </div>
 
@@ -778,14 +779,67 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
 
     <div class="note warn"><span class="lbl">Honest scope</span><p>The capture was a genuine success — the DC's credential really did land in Responder. What makes this a blue win is that the <em>relay</em>, the step that turns a captured hash into action, was dead on arrival, and the one missing piece — a detection — is now in place. Making the relay succeed would need a signing gap or an AD CS endpoint to abuse; this environment offered neither.</p></div>
 
-    <div class="pager"><a class="prev" data-target="golden"><div class="d">← Prev</div><div class="l">15 · Loop 5 · Golden Ticket</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">17 · Takeaways &amp; roadmap</div></a></div>
+    <div class="pager"><a class="prev" data-target="golden"><div class="d">← Prev</div><div class="l">15 · Loop 5 · Golden Ticket</div></a><a class="next" data-target="adcs"><div class="d">Next →</div><div class="l">17 · Loop 7 · AD CS (ESC)</div></a></div>
   </section>
 
-  <!-- 17 TAKEAWAYS -->
+  <!-- 17 LOOP 7 · AD CS (ESC1 & ESC8) -->
+  <section class="panel" id="adcs">
+    <div class="sec-n">Phase 4 · Purple-team loop 7 <span class="mi">— step 17</span></div>
+    <h2>Loop 7 · AD CS — two certificates, two roads to Domain Admin</h2>
+    <div class="chips"><span class="chip on">MITRE T1649</span><span class="chip on">ESC1</span><span class="chip on">ESC8</span><span class="chip">DA via certificate</span><span class="chip">issuance logged</span><span class="chip">template hardened</span></div>
+    <p class="lede">Loop 6 ended on a cliffhanger: the domain controller's own credential was captured, but every relay path was dead — and the last one, <em>relay&nbsp;→&nbsp;AD&nbsp;CS (ESC8)</em>, was marked "not applicable" only because there was no certificate authority to relay to. So I built one. With an Enterprise CA on the member server, two independent certificate attacks open up at once: <strong>ESC1</strong>, a template misconfiguration that mints a Domain Admin certificate from a low-priv foothold with no coercion at all, and <strong>ESC8</strong>, which finally gives Loop 6's coerced DC credential a place to land. Both reach <code>krbtgt</code>. Both get caught by the CA's issuance log — and both expose the same telemetry gap at the DC.</p>
+
+    <h3>① Stand up the CA — the relay target Loop 6 was missing</h3>
+    <p>I installed an <strong>Enterprise Root CA</strong> (<code>proilmo-CA</code>) on the member server and let it auto-publish into the domain's NTAuth store — the step that makes certificate-based logon (PKINIT) trusted domain-wide. That single install is what turns Loop 6's theoretical ESC8 into a live attack path.</p>
+    <figure><img src="img/73-adcs-ca-built.png" alt="Enterprise CA proilmo-CA installed and running" loading="lazy"><figcaption><b>FIG 17.1</b> The Enterprise Root CA <code>proilmo-CA</code> up and serving on the member server. Publishing it to NTAuth is what lets a certificate authenticate as any domain identity.</figcaption></figure>
+    <p>Then I created the deliberately-vulnerable piece: a certificate template, <code>VulnUser</code>, that lets the <em>requester supply the subject</em> (<code>ENROLLEE_SUPPLIES_SUBJECT</code>), carries the Client Authentication EKU, and grants enrollment to ordinary users. From Kali, <code>certipy find</code> flags it immediately as both ESC1 and ESC8-reachable.</p>
+    <div class="grid2">
+      <figure><img src="img/75-esc1-flagged.png" alt="certipy flags the VulnUser template as ESC1" loading="lazy"><figcaption><b>FIG 17.2a</b> <code>certipy find</code> flags <code>VulnUser</code> as <strong>ESC1</strong> — low-priv enroll + requester-supplied subject + client-auth EKU: a template that will sign a cert for whoever you name.</figcaption></figure>
+      <figure><img src="img/74-esc8-flagged.png" alt="certipy flags web enrollment as ESC8" loading="lazy"><figcaption><b>FIG 17.2b</b> …and the CA's HTTP web-enrollment endpoint as <strong>ESC8</strong> — NTLM over HTTP with no channel binding, the exact service Loop 6's coerced credential needed.</figcaption></figure>
+    </div>
+
+    <h3>② Road 1 — ESC1: a Domain Admin certificate, no coercion needed</h3>
+    <p>ESC1 needs nothing but the low-priv <code>bob.helpdesk</code> foothold. Because the template lets me name the subject, I request a certificate <em>as the Domain Admin</em> <code>IMouchrif</code> — embedding her UPN <strong>and her SID</strong> in the request. The SID matters: patched DCs (KB5014754, Full Enforcement since Feb 2025) demand a SID in the cert for logon, and "supply in the request" lets me forge that too. The cert authenticates over PKINIT and hands back IMouchrif's TGT — and her NT hash.</p>
+    <figure><img src="img/76-esc1-dc-auth.png" alt="certipy auth with the forged certificate returns a Domain Admin TGT" loading="lazy"><figcaption><b>FIG 17.3</b> The forged certificate authenticates as Domain Admin <code>IMouchrif</code> — SAN UPN and the forged SID both accepted, a TGT issued, the account's NT hash recovered. Hash redacted. One low-priv account became a Domain Admin with a single certificate request.</figcaption></figure>
+    <p>Domain Admin is Domain Admin: with that identity I run DCSync and pull <code>krbtgt</code> — the same keys as Loops 4 and 5, confirming the hash hadn't rotated.</p>
+    <figure><img src="img/77-esc1-dcsync.png" alt="DCSync of krbtgt using the ESC1 Domain Admin credential" loading="lazy"><figcaption><b>FIG 17.4</b> ESC1 → DCSync: the forged DA credential replicates <code>krbtgt</code> straight out of the directory. NT hash and Kerberos keys redacted.</figcaption></figure>
+
+    <h3>③ Road 2 — ESC8: the relay Loop 6 couldn't finish</h3>
+    <p>This is the payoff the previous loop set up. I coerce the DC exactly as in Loop 6 — but this time the relay has a destination: the CA's web-enrollment page. <code>certipy relay</code> catches the DC's forced authentication and spends it to enrol a certificate <em>as the domain controller's machine account</em>, <code>DOMAINE-CONTROL$</code>.</p>
+    <figure><img src="img/78-esc8-relay.png" alt="certipy relay obtains a certificate for the DC machine account" loading="lazy"><figcaption><b>FIG 17.5</b> ESC8 in action: the coerced <code>DOMAINE-CONTROL$</code> authentication is relayed to HTTP web enrollment and a certificate is issued for the DC itself — the dead-end from FIG 16.5, now wide open because a CA exists.</figcaption></figure>
+    <p>A domain controller's own certificate is as good as the domain. It authenticates, and DCSync falls out again — a second, completely independent road to <code>krbtgt</code>.</p>
+    <figure><img src="img/79-esc8-dcsync.png" alt="DCSync of krbtgt using the relayed DC certificate" loading="lazy"><figcaption><b>FIG 17.6</b> ESC8 → DCSync: the relayed DC certificate replicates the domain's secrets. DC machine-account hash and <code>krbtgt</code> keys redacted. Two attacks, one crown.</figcaption></figure>
+
+    <h3>④ Detect — the CA talks, the DC stays quiet</h3>
+    <p>With CA auditing enabled, both roads light up the certification authority's own log: every request and issuance records a <code>4886</code> / <code>4887</code> pair. The tell is in the mismatch — the <em>requester</em> is <code>PROILMO\bob.helpdesk</code>, but the certificate <em>subject</em> is a Domain Admin. A low-priv user minting an admin's certificate is the signature of the attack.</p>
+    <figure><img src="img/80-adcs-detect.png" alt="Splunk shows 4886/4887 CA issuance events" loading="lazy"><figcaption><b>FIG 17.7</b> The CA issuance trail in Splunk — <code>4886</code> (request) and <code>4887</code> (issued) fired for both roads. Requester <code>bob.helpdesk</code> against an admin subject is the anomaly to alert on.</figcaption></figure>
+    <div class="note warn"><span class="lbl">The gap, again</span><p>The CA logged the issuance — but the DC logged <em>nothing</em> for the certificate <strong>logon</strong>. The PKINIT authentication (<code>4768</code>, pre-auth type 16) produced no actionable record in the current telemetry, the same DC-side Kerberos blind spot Loop 6 surfaced. Certificate abuse is only half-visible until that is closed.</p></div>
+
+    <h3>⑤ Remediate — unpublish, un-web, then re-test</h3>
+    <p>The fix targets both roads and the blind spot:</p>
+    <ul>
+      <li><b>Kill ESC1.</b> Unpublish the <code>VulnUser</code> template so it can no longer be enrolled, and — the real-world fix — never grant <em>requester-supplied subject</em> on a client-auth template open to ordinary users.</li>
+      <li><b>Kill ESC8.</b> Remove web enrollment entirely (<code>Uninstall-AdcsWebEnrollment</code>); if it must exist, force HTTPS with Extended Protection (EPA) so a relayed NTLM session can't be spent.</li>
+      <li><b>Close the blind spot.</b> Enable DC Kerberos <em>authentication-service</em> auditing so PKINIT logons (<code>4768</code> type 16) actually land in the SIEM — turning certificate logon from invisible into alertable.</li>
+    </ul>
+    <p>Then I re-ran the attack. <code>certipy find</code> now reports no ESC1 template, web enrollment HTTP/HTTPS both <code>False</code>, and user-specified SAN <code>Disabled</code> — both roads closed.</p>
+    <figure><img src="img/81-adcs-retest.png" alt="certipy re-test shows no vulnerable template and web enrollment disabled" loading="lazy"><figcaption><b>FIG 17.8</b> Re-test after hardening: no ESC1-vulnerable template, web enrollment gone, user-specified SAN disabled. Both certificate roads to Domain Admin are shut.</figcaption></figure>
+
+    <div class="verdict">
+      <div class="no"><div class="h">● Red — the PKI is a skeleton key</div><p>One misconfigured template turned a help-desk account into a Domain Admin with a single request — no coercion, no malware. And a plain HTTP enrollment page gave Loop 6's coerced DC credential the relay target it had lacked. Two independent certificates, each ending at <code>krbtgt</code>.</p></div>
+      <div class="ok"><div class="h">● Blue — logged, then locked</div><p>The CA's issuance log caught both roads (a low-priv requester against an admin subject is the tell), the vulnerable template was unpublished and web enrollment removed, and the DC-side PKINIT gap was identified and the auditing enabled to close it. The re-test confirms both paths are dead.</p></div>
+    </div>
+
+    <div class="note scope"><span class="lbl">Why this loop matters</span><p>AD CS is the single most common path to domain compromise in modern engagements, and this loop ties the campaign together: it completes Loop 6's unfinished relay (ESC8), adds a coercion-free alternative (ESC1), and reaches the same <code>krbtgt</code> the earlier loops did — proving that defence in depth has to cover the certificate layer, not just SMB and LDAP.</p></div>
+
+    <div class="pager"><a class="prev" data-target="responder"><div class="d">← Prev</div><div class="l">16 · Loop 6 · LLMNR &amp; coercion</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">18 · Takeaways &amp; roadmap</div></a></div>
+  </section>
+
+  <!-- 18 TAKEAWAYS -->
   <section class="panel" id="takeaways">
-    <div class="sec-n">Wrap-up <span class="mi">— step 17</span></div>
+    <div class="sec-n">Wrap-up <span class="mi">— step 18</span></div>
     <h2>Takeaways &amp; roadmap</h2>
-    <p class="lede">The lab closed six full purple-team loops against a self-built Azure AD environment — including a live assumed-breach phase driven from a local Kali box, a Golden Ticket that three independent controls stopped cold, and an NTLM coercion that captured the DC's own credential only to find every relay path bolted — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
+    <p class="lede">The lab closed seven full purple-team loops against a self-built Azure AD environment — including a live assumed-breach phase driven from a local Kali box, a Golden Ticket that three independent controls stopped cold, an NTLM coercion that captured the DC's own credential only to find every relay path bolted, and an AD CS campaign that reached Domain Admin two independent ways — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
 
     <h3>What this proves</h3>
     <ul>
@@ -795,21 +849,22 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
       <li><b>A real external attacker.</b> A local Kali box bridged onto the Azure VNet, driving assumed-breach recon, BloodHound and a full DCSync to <code>krbtgt</code> — then every one of those caught and shut down. A Golden Ticket forged from that hash was refused by the patched DC and already defeated by the earlier fixes.</li>
       <li><b>Defence in depth, demonstrated.</b> The Golden Ticket loop proves it's not one control that saves you — a patched KDC, removed replication rights and krbtgt rotation each independently stopped the same attack. The coercion loop made the same point from the other side: the DC's credential was captured, but SMB signing, LDAP signing and no AD CS left it with nowhere to relay.</li>
       <li><b>Cloud vs on-prem, mapped.</b> LLMNR / NBT-NS poisoning simply doesn't work in Azure — the VNet carries no broadcast or multicast — so the attack pivoted to unicast coercion (PetitPotam / DFSCoerce / PrinterBug), which does translate. Knowing which classic internal-network techniques survive the move to cloud IaaS is itself a finding.</li>
+      <li><b>The certificate layer, owned and closed.</b> A single misconfigured AD CS template gave two independent roads to Domain Admin — ESC1 straight from a low-priv foothold, and ESC8 completing the coerced-DC relay Loop 6 had set up — both ending at <code>krbtgt</code>. The CA's issuance log caught both; the template was unpublished, web enrollment removed, and the re-test came back clean.</li>
       <li><b>Honest troubleshooting.</b> Credentialed-scan failures, forwarder service accounts, a silent audit-policy gap — found and fixed, not hidden.</li>
     </ul>
 
     <h3>Coming next</h3>
     <p>This report is a living document. With the attacker now inside the network, the next builds push into persistence and alternate paths to domain control — each with the detection to match:</p>
     <div class="feat">
-      <div><div class="n">18</div><div class="t">AD CS · ESC</div><div class="s">Certificate-template abuse (ESC1/ESC8) for a second road to domain admin.</div></div>
       <div><div class="n">+</div><div class="t">Hardening re-scan</div><div class="s">CIS/DISA baselines applied and Nessus re-run to show the delta.</div></div>
       <div><div class="n">+</div><div class="t">Golden Ticket, Windows-side</div><div class="s">Re-run the forge with mimikatz/Rubeus to satisfy PAC enforcement — and detect it.</div></div>
+      <div><div class="n">+</div><div class="t">PKINIT logon telemetry</div><div class="s">Close the DC-side certificate-logon blind spot both coercion loops exposed.</div></div>
     </div>
     <div class="note scope"><span class="lbl">Check back</span><p>New steps land in the left menu as each engagement is run. The "Coming soon" items there are already in progress.</p></div>
 
     <div class="foot">Proilmo · Azure AD purple-team lab · a living report — more loops on the way.</div>
 
-    <div class="pager"><a class="prev" data-target="responder"><div class="d">← Prev</div><div class="l">16 · Loop 6 · LLMNR &amp; coercion</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">18 · AD CS · ESC (coming soon)</div></a></div>
+    <div class="pager"><a class="prev" data-target="adcs"><div class="d">← Prev</div><div class="l">17 · Loop 7 · AD CS (ESC)</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">+ · Hardening re-scan (coming soon)</div></a></div>
   </section>
 
   </div></main>
