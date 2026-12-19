@@ -165,7 +165,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="head">
       <span class="kick">Purple-team lab</span>
       <h1>Breaking &amp; defending my own domain</h1>
-      <div class="prog"><span class="dot"></span> 19 steps live · more coming</div>
+      <div class="prog"><span class="dot"></span> 20 steps live · more coming</div>
     </div>
 
     <div class="grp">Phase 1 · Build the lab</div>
@@ -193,9 +193,10 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <a class="step" data-target="golden"><span class="n">15</span><span class="t">Loop 5 · Golden Ticket</span></a>
     <a class="step" data-target="responder"><span class="n">16</span><span class="t">Loop 6 · LLMNR &amp; coercion</span></a>
     <a class="step" data-target="adcs"><span class="n">17</span><span class="t">Loop 7 · AD CS (ESC1 &amp; ESC8)</span></a>
+    <a class="step" data-target="pkinit-detect"><span class="n">18</span><span class="t">Detection hardening · cert logons</span></a>
 
     <div class="grp">Wrap-up</div>
-    <a class="step" data-target="takeaways"><span class="n">18</span><span class="t">Takeaways &amp; roadmap</span></a>
+    <a class="step" data-target="takeaways"><span class="n">19</span><span class="t">Takeaways &amp; roadmap</span></a>
 
     <div class="grp">Coming soon</div>
     <span class="soon"><span class="n">+</span><span class="t">Hardening re-scan &amp; CIS baselines</span><span class="b">WIP</span></span>
@@ -832,12 +833,43 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
 
     <div class="note scope"><span class="lbl">Why this loop matters</span><p>AD CS is the single most common path to domain compromise in modern engagements, and this loop ties the campaign together: it completes Loop 6's unfinished relay (ESC8), adds a coercion-free alternative (ESC1), and reaches the same <code>krbtgt</code> the earlier loops did — proving that defence in depth has to cover the certificate layer, not just SMB and LDAP.</p></div>
 
-    <div class="pager"><a class="prev" data-target="responder"><div class="d">← Prev</div><div class="l">16 · Loop 6 · LLMNR &amp; coercion</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">18 · Takeaways &amp; roadmap</div></a></div>
+    <div class="pager"><a class="prev" data-target="responder"><div class="d">← Prev</div><div class="l">16 · Loop 6 · LLMNR &amp; coercion</div></a><a class="next" data-target="pkinit-detect"><div class="d">Next →</div><div class="l">18 · Detection hardening · certificate logons</div></a></div>
   </section>
 
-  <!-- 18 TAKEAWAYS -->
+  <!-- 18 DETECTION HARDENING · PKINIT BLIND SPOT -->
+  <section class="panel" id="pkinit-detect">
+    <div class="sec-n">Blue-team hardening <span class="mi">— step 18</span></div>
+    <h2>Closing the blind spot — certificate logons, now visible</h2>
+    <div class="chips"><span class="chip on">Event 4768</span><span class="chip on">PKINIT · pre-auth 16</span><span class="chip">gap closed</span><span class="chip">alert live</span></div>
+    <p class="lede">Two loops in a row ended on the same unanswered question. Loop 6's unicast coercion produced no actionable logon trail; Loop 7's certificate logons — the final step of both ESC1 and ESC8 — produced nothing at the domain controller either. The same DC-side Kerberos blind spot, found twice. Real purple teaming doesn't leave a fix asserted and untested, so I went back, enabled the auditing Loop 7 called for, re-fired the exact event that had been invisible, and confirmed it now lands — then turned it into a standing alert.</p>
+
+    <h3>① The gap, found twice</h3>
+    <p>When an attacker authenticates with a certificate, the DC issues a ticket via <strong>PKINIT</strong> — and logs it as Event <code>4768</code> with <em>Pre-Authentication Type 16</em>, the fingerprint of certificate-based logon. In Loop 7 that search returned <strong>zero</strong> results: the DC's Kerberos authentication-service auditing wasn't capturing it, so the most dangerous moment of the whole AD CS attack — the forged DA certificate actually being <em>used</em> — was invisible. Loop 6's coercion had exposed the same silence from the NTLM side. One root cause, two loops.</p>
+    <p>The remediation step of Loop 7 enabled DC Kerberos-AS auditing. This step proves it worked.</p>
+
+    <h3>② Re-fire the exact event — and watch it land</h3>
+    <p>The certificates issued in Loop 7 are still valid (unpublishing a template stops new enrollment, it doesn't revoke what was already signed), so I re-authenticated the ESC1 Domain-Admin certificate — the identical PKINIT logon that logged nothing before. This time Splunk catches it. In a 15-minute window the DC recorded five <code>4768</code> events: four are routine password logons (<em>Pre-Auth Type 2</em>, no certificate), and one stands apart.</p>
+    <figure><img src="img/82-pkinit-logged.png" alt="Splunk shows five 4768 events, one with pre-auth type 16 and a certificate serial" loading="lazy"><figcaption><b>FIG 18.1</b> The gap, closed. Four routine logons are <em>Pre-Auth Type 2</em> with no certificate; the lone <strong>Type 16</strong> row — <code>IMouchrif</code>, a certificate serial, and client address <code>172.16.0.2</code> (the Kali VPN host) — is the certificate logon that was invisible in Loop 7.</figcaption></figure>
+    <p>That one row is the entire attack's payoff made observable: a Domain-Admin identity logging on <em>with a certificate</em> from a remote VPN client. Filtered to just the PKINIT fingerprint, the signal is unmistakable:</p>
+    <figure><img src="img/83-pkinit-filtered.png" alt="Splunk filtered to pre-auth type 16 shows the single certificate logon" loading="lazy"><figcaption><b>FIG 18.2</b> <code>EventCode=4768 Pre_Authentication_Type=16</code> isolates certificate logons to one high-fidelity event — in a lab with no legitimate smart-card use, any hit here is worth investigating.</figcaption></figure>
+
+    <h3>③ Make it a standing alert</h3>
+    <p>A one-off search isn't detection. I saved it as a scheduled Splunk alert — running every five minutes, firing whenever a single certificate logon appears — so any future ESC1/ESC8 cert, or any unexpected PKINIT authentication, pages immediately.</p>
+    <figure><img src="img/84-pkinit-alert.png" alt="Splunk Save As Alert dialog for the PKINIT logon detection" loading="lazy"><figcaption><b>FIG 18.3</b> The search operationalised: a scheduled alert on any <code>4768</code> / pre-auth 16, triggering on a single result. The blind spot that hid two loops' worth of attacks is now a live detection.</figcaption></figure>
+
+    <div class="verdict">
+      <div class="no"><div class="h">● Red — the quietest step was the loudest</div><p>The certificate logon is where ESC1 and ESC8 cash out into Domain Admin — and it was the one step that generated no DC telemetry at all, letting the decisive action pass unseen.</p></div>
+      <div class="ok"><div class="h">● Blue — asserted, then proven</div><p>Rather than trust the Loop 7 fix on paper, I re-fired the exact invisible event and confirmed it now logs as <code>4768</code> pre-auth 16 — with the certificate serial and remote client address — then saved it as a standing alert. Two loops' shared gap, closed and verified.</p></div>
+    </div>
+
+    <div class="note scope"><span class="lbl">Why this step exists</span><p>It's easy to end a write-up with "enable auditing and you're covered." This is the proof that the auditing actually captures the attack: same certificate, same logon, invisible before and alertable now. The re-test <em>is</em> the deliverable.</p></div>
+
+    <div class="pager"><a class="prev" data-target="adcs"><div class="d">← Prev</div><div class="l">17 · Loop 7 · AD CS (ESC)</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">19 · Takeaways &amp; roadmap</div></a></div>
+  </section>
+
+  <!-- 19 TAKEAWAYS -->
   <section class="panel" id="takeaways">
-    <div class="sec-n">Wrap-up <span class="mi">— step 18</span></div>
+    <div class="sec-n">Wrap-up <span class="mi">— step 19</span></div>
     <h2>Takeaways &amp; roadmap</h2>
     <p class="lede">The lab closed seven full purple-team loops against a self-built Azure AD environment — including a live assumed-breach phase driven from a local Kali box, a Golden Ticket that three independent controls stopped cold, an NTLM coercion that captured the DC's own credential only to find every relay path bolted, and an AD CS campaign that reached Domain Admin two independent ways — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
 
@@ -850,6 +882,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
       <li><b>Defence in depth, demonstrated.</b> The Golden Ticket loop proves it's not one control that saves you — a patched KDC, removed replication rights and krbtgt rotation each independently stopped the same attack. The coercion loop made the same point from the other side: the DC's credential was captured, but SMB signing, LDAP signing and no AD CS left it with nowhere to relay.</li>
       <li><b>Cloud vs on-prem, mapped.</b> LLMNR / NBT-NS poisoning simply doesn't work in Azure — the VNet carries no broadcast or multicast — so the attack pivoted to unicast coercion (PetitPotam / DFSCoerce / PrinterBug), which does translate. Knowing which classic internal-network techniques survive the move to cloud IaaS is itself a finding.</li>
       <li><b>The certificate layer, owned and closed.</b> A single misconfigured AD CS template gave two independent roads to Domain Admin — ESC1 straight from a low-priv foothold, and ESC8 completing the coerced-DC relay Loop 6 had set up — both ending at <code>krbtgt</code>. The CA's issuance log caught both; the template was unpublished, web enrollment removed, and the re-test came back clean.</li>
+      <li><b>Fixes proven, not just asserted.</b> Loops 6 and 7 both exposed the same DC-side Kerberos blind spot. Rather than end on "enable auditing," I re-fired the exact certificate logon that had been invisible and confirmed it now lands as a <code>4768</code> pre-auth-16 event — then saved it as a standing alert. The re-test is the deliverable.</li>
       <li><b>Honest troubleshooting.</b> Credentialed-scan failures, forwarder service accounts, a silent audit-policy gap — found and fixed, not hidden.</li>
     </ul>
 
@@ -858,13 +891,13 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="feat">
       <div><div class="n">+</div><div class="t">Hardening re-scan</div><div class="s">CIS/DISA baselines applied and Nessus re-run to show the delta.</div></div>
       <div><div class="n">+</div><div class="t">Golden Ticket, Windows-side</div><div class="s">Re-run the forge with mimikatz/Rubeus to satisfy PAC enforcement — and detect it.</div></div>
-      <div><div class="n">+</div><div class="t">PKINIT logon telemetry</div><div class="s">Close the DC-side certificate-logon blind spot both coercion loops exposed.</div></div>
+      <div><div class="n">+</div><div class="t">Coercion telemetry (5145)</div><div class="s">Close Loop 6's remaining NTLM-side gap with Detailed File Share auditing.</div></div>
     </div>
     <div class="note scope"><span class="lbl">Check back</span><p>New steps land in the left menu as each engagement is run. The "Coming soon" items there are already in progress.</p></div>
 
     <div class="foot">Proilmo · Azure AD purple-team lab · a living report — more loops on the way.</div>
 
-    <div class="pager"><a class="prev" data-target="adcs"><div class="d">← Prev</div><div class="l">17 · Loop 7 · AD CS (ESC)</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">+ · Hardening re-scan (coming soon)</div></a></div>
+    <div class="pager"><a class="prev" data-target="pkinit-detect"><div class="d">← Prev</div><div class="l">18 · Detection hardening · cert logons</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">+ · Hardening re-scan (coming soon)</div></a></div>
   </section>
 
   </div></main>
