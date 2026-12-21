@@ -187,7 +187,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="head">
       <span class="kick">Purple-team lab</span>
       <h1>Breaking &amp; defending my own domain</h1>
-      <div class="prog"><span class="dot"></span> 21 steps live · more coming</div>
+      <div class="prog"><span class="dot"></span> 22 steps live · more coming</div>
     </div>
 
     <div class="grp">Phase 1 · Build the lab</div>
@@ -217,9 +217,10 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <a class="step" data-target="adcs"><span class="n">17</span><span class="t">Loop 7 · AD CS (ESC1 &amp; ESC8)</span></a>
     <a class="step" data-target="pkinit-detect"><span class="n">18</span><span class="t">Detection hardening · cert logons</span></a>
     <a class="step" data-target="coerce-detect"><span class="n">19</span><span class="t">Detection hardening · coercion (5145)</span></a>
+    <a class="step" data-target="shadow-creds"><span class="n">20</span><span class="t">Loop 8 · Shadow Credentials</span></a>
 
     <div class="grp">Wrap-up</div>
-    <a class="step" data-target="takeaways"><span class="n">20</span><span class="t">Takeaways &amp; roadmap</span></a>
+    <a class="step" data-target="takeaways"><span class="n">21</span><span class="t">Takeaways &amp; roadmap</span></a>
 
     <div class="grp">Coming soon</div>
     <span class="soon"><span class="n">+</span><span class="t">Hardening re-scan &amp; CIS baselines</span><span class="b">WIP</span></span>
@@ -964,14 +965,59 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
 
     <div class="note scope"><span class="lbl">Why the tuning is the point</span><p>An alert that fired on every <code>lsarpc</code> access would be muted within a day. Discriminating by source turns a noisy indicator into one worth paging on. In the lab the clean line is "not from the internal subnet"; in a larger estate you would instead baseline which hosts legitimately touch these pipes, or lean on the rarer ones (<code>efsrpc</code> / <code>netdfs</code> / <code>spoolss</code>) that almost nothing but coercion uses.</p></div>
 
-    <div class="pager"><a class="prev" data-target="pkinit-detect"><div class="d">← Prev</div><div class="l">18 · Detection hardening · cert logons</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">20 · Takeaways &amp; roadmap</div></a></div>
+    <div class="pager"><a class="prev" data-target="pkinit-detect"><div class="d">← Prev</div><div class="l">18 · Detection hardening · cert logons</div></a><a class="next" data-target="shadow-creds"><div class="d">Next →</div><div class="l">20 · Loop 8 · Shadow Credentials</div></a></div>
   </section>
 
-  <!-- 20 TAKEAWAYS -->
+  <!-- 20 SHADOW CREDENTIALS -->
+  <section class="panel" id="shadow-creds">
+    <div class="sec-n">Phase 4 · Purple-team loop 8 <span class="mi">— step 20</span></div>
+    <h2>Shadow Credentials — persistence that survives every password reset</h2>
+    <div class="chips"><span class="chip on">T1098 · Account Manipulation</span><span class="chip on">msDS-KeyCredentialLink</span><span class="chip">Event 5136</span><span class="chip">Key Trust / PKINIT</span><span class="chip">re-test clean</span></div>
+    <p class="lede">Every loop so far ended the same way: the attack is caught and the hole is closed. Persistence is the attacker's reply — a backdoor planted <em>after</em> they already own the domain, built to outlive the clean-up. This loop plants a <strong>shadow credential</strong> on the domain controller's own account: a hidden key that logs in as the DC with no password, and keeps working after every human password in the domain is reset. Then it does what no earlier loop did — exposes a detection that was switched on and <em>still</em> saw nothing, and tracks down why. MITRE <a href="https://attack.mitre.org/techniques/T1098/" target="_blank" rel="noopener">T1098</a> · Account Manipulation (Persistence).</p>
+
+    <h3>① The backdoor: a key only the attacker holds</h3>
+    <p>Active Directory lets an object carry <em>key credentials</em> in an attribute called <code>msDS-KeyCredentialLink</code> — the mechanism behind Windows Hello for Business, where a certificate key stands in for a password. Anyone who can write that attribute on an account can register <em>their own</em> key on it, then authenticate as that account by certificate (PKINIT) ever after. It needs no password, and a password reset doesn't touch it. Starting from the Domain Admin captured in Loop 7, I wrote a key onto the most valuable target of all — the domain controller's own computer account.</p>
+    <figure><img src="img/92-shadow-plant.png" alt="certipy shadow add writing a key credential to the DC computer account" loading="lazy"><figcaption><b>FIG 20.1</b> The backdoor goes in: a key credential added to <code>DOMAINE-CONTROL$</code>. Certipy saves the matching certificate — from here, that file alone authenticates as the domain controller.</figcaption></figure>
+
+    <h3>② Proof: becoming the domain controller, no password</h3>
+    <p>With the key in hand I authenticated as the DC account over PKINIT. No password crossed the wire — the certificate <em>is</em> the credential. The domain controller account holds the right to replicate the directory, so this is checkmate.</p>
+    <div class="grid2">
+      <figure><img src="img/93-shadow-auth.png" alt="certipy auth using the planted key to obtain the DC machine account hash" loading="lazy"><figcaption><b>FIG 20.2</b> Logged in as <code>DOMAINE-CONTROL$</code> with the planted key — a TGT and the DC account's hash fall out, no password required.</figcaption></figure>
+      <figure><img src="img/94-shadow-dcsync.png" alt="secretsdump using the DC account to DCSync krbtgt" loading="lazy"><figcaption><b>FIG 20.3</b> The payoff: DCSync with the DC's own identity pulls <code>krbtgt</code> and the domain's keys (redacted). Reset every user password tomorrow and this key still opens the door.</figcaption></figure>
+    </div>
+
+    <h3>③ The blind spot — a camera switched on that still saw nothing</h3>
+    <p>Writing a key to the DC should be loud: it modifies a directory object, which Windows can log as Event <code>5136</code> (<em>Directory Service Changes</em>). I turned that audit on with <code>auditpol</code>, re-planted — and Splunk returned <strong>zero</strong>. The audit reported itself enabled, yet nothing was recorded.</p>
+    <figure><img src="img/95-shadow-gap.png" alt="auditpol showing Directory Service Changes set to No Auditing" loading="lazy"><figcaption><b>FIG 20.4</b> The gap: <code>Directory Service Changes</code> reads <strong>No Auditing</strong> again — moments after it had been enabled by hand.</figcaption></figure>
+    <p>The cause is the same trap Loop 4 sprang, one layer deeper: a local <code>auditpol</code> change is wiped by the next Group Policy refresh, because the <em>Default Domain Controllers Policy</em> owns the DC's audit configuration. I had enabled the subcategory, then run <code>gpupdate</code> — and the policy reset it straight back to <em>No Auditing</em>. The fix is to set it <strong>in the GPO</strong>, not at the command line, and to add the SACL that tells Windows which writes to record.</p>
+    <div class="note warn"><span class="lbl">The real finding</span><p>A subcategory flipped on with <code>auditpol</code> looks enabled — until policy refreshes and silently reverts it. On a domain controller, audit settings belong in Group Policy or they don't survive. The backdoor wasn't invisible because the attack was stealthy; it was invisible because the DC's own policy kept switching the camera off.</p></div>
+    <p>Set in the GPO and paired with a <em>Write all properties</em> audit entry on the domain, the plant finally registers — and it names both the actor and the target.</p>
+    <figure><img src="img/96-shadow-5136.png" alt="Splunk now showing 5136 events for msDS-KeyCredentialLink" loading="lazy"><figcaption><b>FIG 20.5</b> The camera back on: Event <code>5136</code> firing on a write to <code>msDS-KeyCredentialLink</code> — the exact attribute shadow credentials abuse.</figcaption></figure>
+    <pre><code>index=wineventlog host=domaine-control EventCode=5136
+  LDAP_Display_Name="msDS-KeyCredentialLink"
+<span class="c">| table _time, Account_Name, DN</span></code></pre>
+    <figure><img src="img/97-shadow-table.png" alt="Splunk table showing IMouchrif writing a key credential to the DC object" loading="lazy"><figcaption><b>FIG 20.6</b> The whole attack in one row: <code>IMouchrif</code> wrote a key credential onto <code>CN=domaine-control,OU=Domain Controllers</code>. A low-noise alert, saved to run every five minutes.</figcaption></figure>
+    <p>The <em>use</em> of the backdoor is caught too, for free: authenticating with the planted key is a certificate logon, so it lands as a <code>4768</code> pre-auth-type-16 event — the very detection built two steps earlier for AD CS. Plant and use are both covered.</p>
+
+    <h3>④ Remediate &amp; re-test</h3>
+    <p>Remediation is to strip the planted key back off the account — and because clearing it is itself a write to <code>msDS-KeyCredentialLink</code>, the new alert fires on the clean-up as well.</p>
+    <figure><img src="img/98-shadow-clear.png" alt="certipy shadow clear removing the planted key credential" loading="lazy"><figcaption><b>FIG 20.7</b> The backdoor pulled: <code>shadow clear</code> removes the key, and a follow-up <code>list</code> comes back empty. Re-planting now trips the alert on sight.</figcaption></figure>
+
+    <div class="verdict">
+      <div class="no"><div class="h">● Red — a key the domain can't revoke</div><p>From an existing Domain Admin, a shadow credential on the DC account grants passwordless logon as the domain controller itself — and DCSync to <code>krbtgt</code> — that survives every password reset. Pure persistence: the way back in after the incident is declared closed.</p></div>
+      <div class="ok"><div class="h">● Blue — the gap behind the gap</div><p>The plant was invisible not for lack of auditing but because Group Policy kept reverting it. Moving the subcategory into the GPO, adding the SACL, and alerting on <code>msDS-KeyCredentialLink</code> writes turned a silent backdoor into a single, named, low-noise detection — one that catches the plant, the use, and the cleanup.</p></div>
+    </div>
+
+    <div class="note scope"><span class="lbl">Why this one matters most</span><p>Persistence is the loop that tests a SOC after the adrenaline fades. The lesson here isn't "enable auditing" — it's that an audit setting can read <em>enabled</em> and still record nothing if a higher policy overrides it. On a domain controller, verify the control survives a policy refresh, or the detection you think you have isn't there.</p></div>
+
+    <div class="pager"><a class="prev" data-target="coerce-detect"><div class="d">← Prev</div><div class="l">19 · Detection hardening · coercion (5145)</div></a><a class="next" data-target="takeaways"><div class="d">Next →</div><div class="l">21 · Takeaways &amp; roadmap</div></a></div>
+  </section>
+
+  <!-- 21 TAKEAWAYS -->
   <section class="panel" id="takeaways">
-    <div class="sec-n">Wrap-up <span class="mi">— step 20</span></div>
+    <div class="sec-n">Wrap-up <span class="mi">— step 21</span></div>
     <h2>Takeaways &amp; roadmap</h2>
-    <p class="lede">The lab closed seven full purple-team loops against a self-built Active Directory environment on Azure — including a live assumed-breach phase driven from a local Kali box, a Golden Ticket that three independent controls stopped cold, an NTLM coercion that captured the DC's own credential only to find every relay path bolted, and an AD CS campaign that reached Domain Admin two independent ways — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
+    <p class="lede">The lab closed eight full purple-team loops against a self-built Active Directory environment on Azure — including a live assumed-breach phase driven from a local Kali box, a Golden Ticket that three independent controls stopped cold, an NTLM coercion that captured the DC's own credential only to find every relay path bolted, an AD CS campaign that reached Domain Admin two independent ways, and a shadow-credential backdoor planted on the domain controller itself — every attack carried from exploitation through detection (or deliberate prevention) to a verified fix.</p>
 
     <h3>ATT&amp;CK coverage at a glance</h3>
     <p>Every technique exercised in the lab, mapped to its MITRE ATT&amp;CK tactic and coloured by how it was closed. Credential Access dominates — which is exactly where Active Directory attacks concentrate. The same data ships as an importable <a href="attack-navigator-layer.json" download>ATT&amp;CK Navigator layer</a>.</p>
@@ -994,6 +1040,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
       <div class="col">
         <h4>Persistence / Priv-Esc</h4>
         <div class="cell s-closed"><div class="id">T1098</div><div class="nm">Account Manipulation · Loop 3</div></div>
+        <div class="cell s-closed"><div class="id">T1098.005</div><div class="nm">Shadow Credentials · Loop 8</div></div>
       </div>
     </div>
     <div class="attck-legend">
@@ -1005,18 +1052,19 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <h3>What this proves</h3>
     <ul>
       <li><b>Secure cloud foundations.</b> Segmented VNet, private subnet with no default outbound, no public IPs, Bastion-only access, budget + Defender guardrails.</li>
-      <li><b>Real detection engineering.</b> A working Splunk pipeline over Windows Event Log + Sysmon, with tuned searches saved as alerts for three distinct MITRE techniques.</li>
+      <li><b>Real detection engineering.</b> A working Splunk pipeline over Windows Event Log + Sysmon, with tuned searches saved as alerts for multiple distinct MITRE techniques.</li>
       <li><b>End-to-end purple teaming.</b> Not just "I ran an attack" — each one is detected, alerted, remediated and re-tested.</li>
       <li><b>A real external attacker.</b> A local Kali box bridged onto the Azure VNet, driving assumed-breach recon, BloodHound and a full DCSync to <code>krbtgt</code> — then every one of those caught and shut down. A Golden Ticket forged from that hash was refused by the patched DC and already defeated by the earlier fixes.</li>
       <li><b>Defence in depth, demonstrated.</b> The Golden Ticket loop proves it's not one control that saves you — a patched KDC, removed replication rights and krbtgt rotation each independently stopped the same attack. The coercion loop made the same point from the other side: the DC's credential was captured, but SMB signing, LDAP signing and no AD CS left it with nowhere to relay.</li>
       <li><b>Cloud vs on-prem, mapped.</b> LLMNR / NBT-NS poisoning simply doesn't work in Azure — the VNet carries no broadcast or multicast — so the attack pivoted to unicast coercion (PetitPotam / DFSCoerce / PrinterBug), which does translate. Knowing which classic internal-network techniques survive the move to cloud IaaS is itself a finding.</li>
       <li><b>The certificate layer, owned and closed.</b> A single misconfigured AD CS template gave two independent roads to Domain Admin — ESC1 straight from a low-priv foothold, and ESC8 completing the coerced-DC relay Loop 6 had set up — both ending at <code>krbtgt</code>. The CA's issuance log caught both; the template was unpublished, web enrollment removed, and the re-test came back clean.</li>
       <li><b>Fixes proven, not just asserted.</b> Loops 6 and 7 both exposed the same DC-side Kerberos blind spot. Rather than end on "enable auditing," I re-fired the exact certificate logon that had been invisible and confirmed it now lands as a <code>4768</code> pre-auth-16 event — then saved it as a standing alert. The re-test is the deliverable.</li>
+      <li><b>Persistence, planted and caught.</b> A shadow credential on the domain controller's own account gave passwordless, reset-proof access — and exposed a deeper audit gap: a subcategory that read <em>enabled</em> yet recorded nothing because Group Policy kept reverting it. Fixed in the GPO, it now alerts on every <code>msDS-KeyCredentialLink</code> write.</li>
       <li><b>Honest troubleshooting.</b> Credentialed-scan failures, forwarder service accounts, a silent audit-policy gap — found and fixed, not hidden.</li>
     </ul>
 
     <h3>Coming next</h3>
-    <p>This report is a living document. With the attacker now inside the network, the next builds push into persistence and alternate paths to domain control — each with the detection to match:</p>
+    <p>This report is a living document. With persistence now on the board, the next builds push into alternate paths to domain control and, finally, cloud identity — each with the detection to match:</p>
     <div class="feat">
       <div><div class="n">+</div><div class="t">Hardening re-scan</div><div class="s">CIS/DISA baselines applied and Nessus re-run to show the delta.</div></div>
       <div><div class="n">+</div><div class="t">Golden Ticket, Windows-side</div><div class="s">Re-run the forge with mimikatz/Rubeus to satisfy PAC enforcement — and detect it.</div></div>
@@ -1026,7 +1074,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
 
     <div class="foot">Proilmo · Active Directory purple-team lab on Azure · a living report — more loops on the way.</div>
 
-    <div class="pager"><a class="prev" data-target="pkinit-detect"><div class="d">← Prev</div><div class="l">18 · Detection hardening · cert logons</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">+ · Hardening re-scan (coming soon)</div></a></div>
+    <div class="pager"><a class="prev" data-target="shadow-creds"><div class="d">← Prev</div><div class="l">20 · Loop 8 · Shadow Credentials</div></a><a class="next ph"><div class="d">Up next →</div><div class="l">+ · Hardening re-scan (coming soon)</div></a></div>
   </section>
 
   </div></main>
