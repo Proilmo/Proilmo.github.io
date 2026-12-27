@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Breaking &amp; Defending My Own Domain — An Active Directory Purple-Team Lab on Azure · Proilmo</title>
-<meta name="description" content="An end-to-end Active Directory lab built in Azure — from an empty resource group to a working Splunk SIEM — then attacked and defended as one purple-team loop: Kerberoasting, LSASS dumping, privilege escalation and a DCSync driven from a local Kali box bridged into the VNet, each carried from exploitation through detection to remediation.">
+<meta name="description" content="An end-to-end Active Directory lab built in Azure — from an empty resource group to a working Splunk SIEM — then attacked and defended across nine purple-team loops, from Kerberoasting and DCSync to AD CS abuse and persistence, each carried from exploitation to a detection or a block, a fix and a re-test.">
 <meta name="theme-color" content="#0b0b0b">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b0b0b%27/%3E%3Crect x=%275%27 y=%275%27 width=%2710%27 height=%2710%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718%27 y=%2718%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%275%27 y=%2718%27 width=%2710%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718.8%27 y=%275.8%27 width=%278.4%27 height=%278.4%27 rx=%272.6%27 fill=%27none%27 stroke=%27%23d7ff1e%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
@@ -246,7 +246,7 @@ figcaption b{color:var(--lime);font-weight:600;margin-right:7px}
     <div class="feat">
       <div><div class="n">4</div><div class="t">Private VMs</div><div class="s">DC, member server, Nessus, Splunk — none exposed to the internet.</div></div>
       <div><div class="n">0</div><div class="t">Public IPs on hosts</div><div class="s">All admin access via Azure Bastion over TLS. No RDP/SSH to the internet.</div></div>
-      <div><div class="n">7</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, priv-esc, DCSync, Golden Ticket, NTLM coercion, AD CS (ESC1/ESC8) — each fully closed.</div></div>
+      <div><div class="n">9</div><div class="t">Purple-team loops</div><div class="s">Kerberoasting, LSASS theft, priv-esc, DCSync, Golden Ticket, NTLM coercion, AD CS (ESC1/ESC8), Shadow Credentials, AdminSDHolder — each fully closed.</div></div>
       <div><div class="n">2</div><div class="t">Telemetry pipelines</div><div class="s">Windows Event Log + Sysmon shipped into Splunk and alerting.</div></div>
     </div>
 
