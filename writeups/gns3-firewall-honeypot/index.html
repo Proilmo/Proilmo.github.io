@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Five-Zone Firewall with a Honeypot Behind It · Proilmo</title>
+<meta name="description" content="A segmented enterprise network in GNS3 and Docker: default-deny nftables firewall, transparent Squid web filter, isolated honeypot and 63 automated tests.">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b0b0b%27/%3E%3Crect x=%275%27 y=%275%27 width=%2710%27 height=%2710%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718%27 y=%2718%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%275%27 y=%2718%27 width=%2710%27 height=%279%27 rx=%273%27 fill=%27%23d7ff1e%27/%3E%3Crect x=%2718.8%27 y=%275.8%27 width=%278.4%27 height=%278.4%27 rx=%272.6%27 fill=%27none%27 stroke=%27%23d7ff1e%27 stroke-width=%271.6%27/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Anton";src:url(../../assets/fonts/anton.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Archivo Black";src:url(../../assets/fonts/archivo-black.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(../../assets/fonts/jbmono-400.woff) format("woff");font-weight:400 500;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(../../assets/fonts/jbmono-700.woff) format("woff");font-weight:600 800;font-display:swap}
+:root{color-scheme:dark;--bg:#0b0b0b;--panel:#161616;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#f1f1ec;--mute:#8d8d87;--dim:#5c5c58;--lime:#d7ff1e;--lime-ink:#0b0b0b;--red:#ff5a4d;--disp:"Anton","Arial Narrow",Impact,sans-serif;--wide:"Archivo Black","Arial Black",sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--pad:clamp(16px,3.2vw,48px);--max:980px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.7 var(--mono);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+.grain{position:fixed;inset:-50%;z-index:90;pointer-events:none;opacity:.06;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+::selection{background:var(--lime);color:var(--lime-ink)}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.disp{font-family:var(--disp);font-weight:400;text-transform:uppercase;letter-spacing:.004em;line-height:.92;margin:0}
+.lime{color:var(--lime)}
+.mute{color:var(--mute)}
+.mono-s{font:500 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.03em}
+.wrap{max-width:var(--max);margin:0 auto;padding-inline:var(--pad)}
+.nav{position:fixed;top:0;left:0;right:0;z-index:80;height:64px;display:flex;align-items:center;background:rgba(11,11,11,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;width:100%}
+.nav .brand{font:400 14px var(--wide);letter-spacing:.02em}
+.nav .brand .o{display:inline-block;width:.86em;height:.52em;border:.14em solid var(--lime);border-radius:.26em;margin:0 .02em;vertical-align:-.02em}
+.nav .back{display:inline-flex;align-items:center;gap:9px;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--mute);transition:color .2s}
+.nav .back:hover{color:var(--lime)}
+.hero{padding:120px 0 48px;border-bottom:1px solid var(--line)}
+.kicker{display:inline-flex;align-items:center;gap:10px;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--lime);margin-bottom:22px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--lime)}
+.hero h1{font-size:clamp(38px,7vw,88px);margin:0 0 26px}
+.lede{font-size:clamp(17px,2.4vw,22px);line-height:1.6;color:#cfcfc8;max-width:46ch;margin:0 0 34px}
+.meta{display:flex;flex-wrap:wrap;gap:10px}
+.tag{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.03em;padding:7px 12px;border:1px solid var(--line2);color:var(--mute)}
+.tag.on{border-color:var(--lime);color:var(--lime)}
+.byline{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:30px;color:var(--mute);font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.03em}
+.byline b{color:var(--ink);font-weight:500}
+article{padding:16px 0 90px}
+article section{padding:46px 0;border-bottom:1px solid var(--line)}
+article section:last-child{border-bottom:0}
+.sec-n{font:500 12px var(--mono);color:var(--lime);letter-spacing:.06em;display:block;margin-bottom:14px}
+article h2{font:400 clamp(28px,4.6vw,46px)/.98 var(--disp);text-transform:uppercase;margin:0 0 22px}
+article h3{font:500 15px var(--mono);text-transform:uppercase;letter-spacing:.02em;color:var(--ink);margin:34px 0 12px}
+article p{margin:0 0 18px;color:#d6d6d0}
+article a[href]:not(.btn){color:var(--lime);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+article strong{color:var(--ink);font-weight:600}
+article ul,article ol{margin:0 0 18px;padding-left:22px;color:#d6d6d0}
+article li{margin:0 0 9px}
+code{font:500 .9em var(--mono);background:#1b1b1b;border:1px solid var(--line);padding:1px 6px;border-radius:4px;color:#efe9c7;word-break:break-word}
+pre{background:#121212;border:1px solid var(--line2);border-left:3px solid var(--lime);padding:18px;overflow-x:auto;margin:0 0 20px;font:500 13px/1.6 var(--mono);color:#e8e8df}
+pre code{background:none;border:0;padding:0;color:inherit}
+.note{border:1px solid var(--line2);border-left:3px solid var(--mute);background:#141414;padding:18px 20px;margin:0 0 22px}
+.note.scope{border-left-color:var(--lime)}
+.note.warn{border-left-color:var(--red)}
+.note .lbl{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--mute);display:block;margin-bottom:8px}
+.note.scope .lbl{color:var(--lime)}
+.note.warn .lbl{color:var(--red)}
+.note p:last-child{margin-bottom:0}
+.tldr{display:grid;grid-template-columns:auto 1fr;border:1px solid var(--line2);margin:0 0 6px}
+.tldr .row{display:contents}
+.tldr dt{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--lime);padding:14px 16px;border-bottom:1px solid var(--line);background:#131313;white-space:nowrap}
+.tldr dd{margin:0;padding:14px 16px;border-bottom:1px solid var(--line);color:#d6d6d0}
+.tldr .row:last-child dt,.tldr .row:last-child dd{border-bottom:0}
+figure{margin:26px 0;border:1px solid var(--line2);background:#0e0e0e}
+figure img{width:100%}
+figcaption{font:500 12px/1.5 var(--mono);color:var(--mute);padding:12px 16px;border-top:1px solid var(--line);letter-spacing:.02em}
+figcaption b{color:var(--lime);font-weight:600;margin-right:6px}
+.gadget{border:1px solid var(--line2);padding:22px 22px 6px;margin:0 0 20px;background:#101010}
+.gadget .gh{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+.gadget .gh .id{font:400 30px var(--disp);color:var(--lime);line-height:1}
+.gadget .gh h3{margin:0;font:500 14px var(--mono);text-transform:uppercase;letter-spacing:.02em}
+.verdict{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line2);border:1px solid var(--line2);margin:8px 0 22px}
+.verdict div{background:#101010;padding:18px}
+.verdict .h{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin-bottom:8px}
+.verdict .ok .h{color:var(--lime)}.verdict .no .h{color:var(--red)}
+.verdict b{font:400 22px var(--disp);text-transform:uppercase;display:block;color:var(--ink)}
+@media(max-width:640px){.verdict{grid-template-columns:1fr}.tldr{grid-template-columns:1fr}.tldr dt{border-bottom:0;padding-bottom:4px}}
+.foot{padding:40px 0 60px;color:var(--mute);font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.03em;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+.foot a:hover{color:var(--lime)}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.tbl-wrap{overflow-x:auto;margin:0 0 22px}
+.tbl{width:100%;min-width:620px;border-collapse:collapse;font:500 13px/1.5 var(--mono);border:1px solid var(--line2)}
+.tbl th{text-align:left;font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--lime);background:#131313;padding:11px 13px;border-bottom:1px solid var(--line2)}
+.tbl td{padding:10px 13px;border-bottom:1px solid var(--line);color:#d6d6d0;vertical-align:top}
+figure img{height:auto}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="../../index.html#top">PR<span class="o"></span>ILMO</a>
+    <a class="back" href="../../index.html#firewall">&larr; Back to portfolio</a>
+  </div>
+</nav>
+<header class="hero">
+  <div class="wrap">
+    <span class="kicker">Network security &middot; Defensive lab</span>
+    <h1 class="disp">Five zones.<br>One firewall.<br><span class="lime">A trap behind it.</span></h1>
+    <p class="lede">A segmented company network built in GNS3 and Docker. The firewall denies by default, filters the web, and sends curious attackers to a honeypot that records them.</p>
+    <div class="meta"><span class="tag on">nftables</span><span class="tag on">Honeypot</span><span class="tag">Squid</span><span class="tag">GNS3</span><span class="tag">Docker</span><span class="tag">Python</span><span class="tag">ulogd2</span></div>
+    <div class="byline"><span>By <b>Iliass &mdash; Proilmo</b></span><span>Published <b>Dec 2026</b></span><span>Environment <b>Isolated local lab</b></span></div>
+  </div>
+</header>
+<article>
+  <div class="wrap">
+    <section>
+      <span class="sec-n">00 &mdash; Summary</span>
+      <h2>What it does</h2>
+      <dl class="tldr">
+        <div class="row"><dt>Network</dt><dd>13 GNS3 nodes in five zones: WAN, DMZ, LAN, MGMT and HONEYPOT. Every zone meets at one Linux firewall.</dd></div>
+        <div class="row"><dt>Policy</dt><dd>Default deny on input, forward and output. Stateful rules open only the flows that are needed.</dd></div>
+        <div class="row"><dt>Web filter</dt><dd>Transparent Squid proxy. HTTP is filtered by category, keyword and file type; HTTPS by site name, without decryption.</dd></div>
+        <div class="row"><dt>Decoy</dt><dd>Probes on five attractive ports of the public IP land on a honeypot that cannot open any connection itself.</dd></div>
+        <div class="row"><dt>Result</dt><dd><span class="lime">63 of 63 automated tests pass.</span> The &ldquo;Internet&rdquo; and the attacker are simulated inside the lab.</dd></div>
+      </dl>
+    </section>
+    <section>
+      <span class="sec-n">01 &mdash; Architecture</span>
+      <h2>Five zones, one way through</h2>
+      <figure>
+        <a href="img/01-topology.webp" target="_blank" rel="noopener"><img src="img/01-topology.webp" width="1460" height="935" loading="lazy" alt="GNS3 topology with the WAN, honeypot, management, DMZ and LAN zones connected to the FW-EDGE firewall"></a>
+        <figcaption><b>Fig 1.</b> The running topology. The zone labels are in French. Click any figure to enlarge it.</figcaption>
+      </figure>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Zone</th><th>Subnet</th><th>What it may do</th></tr></thead><tbody>
+        <tr><td>WAN</td><td>203.0.113.0/24</td><td>Reach the published website, or the decoys. Nothing else.</td></tr>
+        <tr><td>DMZ</td><td>172.16.10.0/24</td><td>Serve the website, resolve DNS, fetch updates. Never reach the LAN or MGMT.</td></tr>
+        <tr><td>LAN</td><td>192.168.10.0/24</td><td>Browse through the proxy, resolve DNS, use the DMZ website.</td></tr>
+        <tr><td>MGMT</td><td>192.168.99.0/24</td><td>One admin PC: SSH to the firewall and DMZ server, honeypot dashboard.</td></tr>
+        <tr><td>HONEYPOT</td><td>172.16.66.0/24</td><td>Answer attackers. Start no connection to anywhere.</td></tr>
+      </tbody></table></div>
+      <p>The hosts and the firewall are Docker containers. Scripts drive the GNS3 REST API to build the topology, so the lab can be recreated instead of clicked together again.</p>
+    </section>
+    <section>
+      <span class="sec-n">02 &mdash; Filtering</span>
+      <h2>Deny first, then explain every exception</h2>
+      <p>Rules carry an ID, such as <code>R40</code> or <code>R92</code>. The same ID appears in the log prefix and in the tests, so a dropped packet leads straight to the rule that dropped it. Drops are logged by <code>ulogd2</code>, including the final default deny.</p>
+<pre><code># the public website, only if the packet came through the DNAT
+iifname $WAN_IF oifname $DMZ_IF ip daddr $DMZ_WEB tcp dport $WEB_PORTS \
+  ct status dnat ct state new counter log prefix "[FW R40 ACCEPT WAN-&gt;DMZ web] " group 0 accept
+
+# a compromised web server must not reach the workstations
+iifname $DMZ_IF oifname $LAN_IF counter log prefix "[FW R92 DROP DMZ-&gt;LAN] " group 0 drop</code></pre>
+      <h3>Web policy</h3>
+      <p>LAN web traffic is redirected to Squid with nothing to configure on the workstations. Social media, gambling, streaming and malware or phishing sites are blocked, as are keywords such as <code>torrent</code> and downloads such as <code>.exe</code>.</p>
+      <figure>
+        <a href="img/02-block-page.webp" target="_blank" rel="noopener"><img src="img/02-block-page.webp" width="830" height="382" loading="lazy" alt="Block page in French: access blocked by the firewall for casino-royal.lab"></a>
+        <figcaption><b>Fig 2.</b> The page a LAN user gets when a category is blocked over HTTP.</figcaption>
+      </figure>
+      <p>For HTTPS, Squid reads the site name in the TLS handshake (SNI), then either lets the connection through untouched or cuts it. No certificate authority has to be installed on the workstations. The trade-off is that keyword and file-type rules do not see inside HTTPS.</p>
+      <figure>
+        <a href="img/03-https-sni.webp" target="_blank" rel="noopener"><img src="img/03-https-sni.webp" width="1800" height="269" loading="lazy" alt="curl reaches an allowed HTTPS site and is cut off with exit code 35 on two blocked ones"></a>
+        <figcaption><b>Fig 3.</b> An allowed HTTPS site answers; two blocked ones are cut during the handshake (curl exit code 35).</figcaption>
+      </figure>
+    </section>
+    <section>
+      <span class="sec-n">03 &mdash; Honeypot</span>
+      <h2>Give the attacker something to find</h2>
+      <p>Nobody has a legitimate reason to connect to a honeypot, so each connection is worth a look. I used a small custom one, <strong>HP-TRAP</strong>: about 350 lines of Python that imitate SSH, Telnet, FTP, MySQL and RDP. There is no real service behind them, and commands typed in the fake shell are recorded but never executed.</p>
+      <p>The firewall forwards ports 21, 22, 23, 3306 and 3389 of the public IP to it. From outside, the decoys and the real website look like one machine.</p>
+      <figure>
+        <a href="img/04-recon.webp" target="_blank" rel="noopener"><img src="img/04-recon.webp" width="1800" height="407" loading="lazy" alt="nmap version scan showing the decoy services beside the real nginx website"></a>
+        <figcaption><b>Fig 4.</b> The attacker&rsquo;s scan. Ports 80 and 443 are the real DMZ server; the other open ports are decoys.</figcaption>
+      </figure>
+      <figure>
+        <a href="img/05-fake-shell.webp" target="_blank" rel="noopener"><img src="img/05-fake-shell.webp" width="1800" height="593" loading="lazy" alt="SSH password guessing that succeeds with 123456, then a session in the fake root shell"></a>
+        <figcaption><b>Fig 5.</b> Five password guesses, then a &ldquo;root&rdquo; shell where the attacker tries to download and run a script.</figcaption>
+      </figure>
+      <figure>
+        <a href="img/06-honeypot-log.webp" target="_blank" rel="noopener"><img src="img/06-honeypot-log.webp" width="1498" height="840" loading="lazy" alt="Honeypot summary: connections per service, tested credentials, commands and the download URL"></a>
+        <figcaption><b>Fig 6.</b> What the honeypot kept: credentials, commands and the download URL, ready to use as an indicator of compromise.</figcaption>
+      </figure>
+      <figure>
+        <a href="img/07-dashboard.webp" target="_blank" rel="noopener"><img src="img/07-dashboard.webp" width="1500" height="1150" loading="lazy" alt="HP-TRAP dashboard with connection, credential and command counters"></a>
+        <figcaption><b>Fig 7.</b> The dashboard. The firewall only lets the admin PC open it.</figcaption>
+      </figure>
+    </section>
+    <section>
+      <span class="sec-n">04 &mdash; Containment</span>
+      <h2>Assume the decoy falls</h2>
+      <p>A honeypot is a risk if it can be used as a stepping stone. Rules <code>R82</code> and <code>R84</code> drop everything it tries to start, towards any zone or the firewall. <code>R83</code> drops any access that did not come through the public IP.</p>
+      <figure>
+        <a href="img/08-containment.webp" target="_blank" rel="noopener"><img src="img/08-containment.webp" width="1800" height="515" loading="lazy" alt="Connections from the honeypot to every zone are blocked, with matching firewall log lines"></a>
+        <figcaption><b>Fig 8.</b> Tested from the honeypot itself: every zone is out of reach, and the drops are in the firewall log.</figcaption>
+      </figure>
+    </section>
+    <section>
+      <span class="sec-n">05 &mdash; Detection</span>
+      <h2>Two logs, one story</h2>
+      <p>The firewall records who was redirected to the decoy. The honeypot records what they did there. Because the source address is not rewritten, both logs show the attacker&rsquo;s real IP and port.</p>
+      <figure>
+        <a href="img/09-firewall-log.webp" target="_blank" rel="noopener"><img src="img/09-firewall-log.webp" width="1800" height="228" loading="lazy" alt="Firewall log lines for rule R80 with source IP, source port and destination port"></a>
+        <figcaption><b>Fig 9.</b> The firewall side. The last line, source port 34976 to MySQL at 22:35:25, is the same connection as the JSON event at the bottom of Fig 6.</figcaption>
+      </figure>
+      <p>The honeypot writes one JSON object per event, a format a SIEM can ingest. Sending it to one is the natural next step; it is not done yet.</p>
+    </section>
+    <section>
+      <span class="sec-n">06 &mdash; Testing</span>
+      <h2>63 checks, not one screenshot</h2>
+      <p>A script makes real connection attempts and compares each result with the policy, for what must work and for what must fail: 12 web-policy tests, 13 port tests, 18 zone-to-zone tests and 20 honeypot tests.</p>
+      <figure>
+        <a href="img/10-tests.webp" target="_blank" rel="noopener"><img src="img/10-tests.webp" width="1298" height="508" loading="lazy" alt="End of the test run showing 63 pass and 0 fail"></a>
+        <figcaption><b>Fig 10.</b> The end of the full run on 27 December 2026: 63 pass, 0 fail.</figcaption>
+      </figure>
+    </section>
+    <section>
+      <span class="sec-n">07 &mdash; Lessons</span>
+      <h2>What went wrong, and what is left</h2>
+      <ul>
+        <li><strong>nftables was refused inside the containers.</strong> They share the WSL2 kernel and cannot load modules, so the modules are now loaded in WSL at boot.</li>
+        <li><strong>Adding a fifth interface silently broke the firewall&rsquo;s links.</strong> GNS3 recreates the container; closing and reopening the project rebuilds the cabling.</li>
+        <li><strong>nmap probes were logged as Telnet logins.</strong> The honeypot now files scanner noise separately from typed credentials.</li>
+      </ul>
+      <h3>Known limits</h3>
+      <ul>
+        <li>An experienced attacker can recognise a low-interaction shell.</li>
+        <li>In production, the decoys would sit on their own public IP so they do not draw attention to the website.</li>
+        <li>Next: forward events to a SIEM, and block IPs that touch the decoy.</li>
+      </ul>
+    </section>
+  </div>
+  <div class="wrap">
+    <div class="foot">
+      <span>&copy; 2026 Proilmo &mdash; Lab writeup</span>
+      <a href="../../index.html#writeups">All writeups &rarr;</a>
+    </div>
+  </div>
+</article>
+</body>
+</html>
